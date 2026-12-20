@@ -31,9 +31,9 @@ export function buildEmailHtml(sesion) {
         ${ej.series.map(s => `
           <tr>
             <td style="padding:3px 8px 3px 0;color:#555;white-space:nowrap;">Serie ${s.numero}</td>
-            <td style="padding:3px 8px;">${s.reps} reps</td>
-            <td style="padding:3px 8px;">${s.pesoKg !== null && s.pesoKg !== undefined ? `${s.pesoKg} kg` : 'peso corporal'}</td>
-            <td style="padding:3px 0;color:#888;">${formatDuration(s.descansoPrescritoSeg)} desc.</td>
+            <td style="padding:3px 8px;">${s.reps} ${s.esDuracion ? 'seg' : 'reps'}${s.rirProgramado ? ` · ${s.rirProgramado}` : ''}</td>
+            <td style="padding:3px 8px;">${s.pesoKg != null ? `${s.pesoKg} kg` : s.esPesoCorporal === false ? 'sin peso registrado' : 'peso corporal'}</td>
+            <td style="padding:3px 0;color:#888;">${s.descansoPrescritoSeg == null ? 'descanso sin registrar' : `${formatDuration(s.descansoPrescritoSeg)} desc.`}</td>
           </tr>
           ${s.comentario ? `<tr><td></td><td colspan="3" style="padding:0 8px 6px;color:#555;font-style:italic;font-size:13px;">${s.comentario}</td></tr>` : ''}`).join('')}
       </table>

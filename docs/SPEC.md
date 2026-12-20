@@ -213,6 +213,25 @@ gym-tracker/
 
 ### 7.1 Estructura observada de la planilla origen
 
+**Temporada 2027 (desde el 21/12/2026):** la fuente es el XLSX público
+`Entrenamiento.xlsx` (`19R7uE_qYY4kcPvPhlTFSk4jvk0YJZ6N6`). La app lee cada
+pestaña `Semana 1` a `Semana 5` en CSV publicado por Google, sin editar el
+archivo. `Resumen` no se consume. El Día 1 de Semana 1 corresponde al lunes
+21/12/2026; los Días 2–5 son martes a viernes. Las semanas siguientes empiezan
+cada lunes consecutivo. Después del viernes 22/01/2027 no se programan fechas
+automáticamente hasta recibir otra planilla.
+
+Cada pestaña contiene bloques verticales `DÍA N · Nombre`, seguidos por
+`EJERCICIO | INDICACIONES | SERIES | REPS | RIR | PESO SUGERIDO (kg) | ...`.
+`3 + 1` series y `15 / 12` repeticiones se expanden a tres series de 15 y
+una de 12. Duraciones como `40 seg` conservan la unidad. `RIR 2–3` se muestra
+literalmente, sin convertirlo a RPE. `INDICACIONES` prellena el comentario de
+la primera serie. Si peso sugerido o descanso están vacíos, la UI deja ambos
+sin sugerencia y permite ingresarlos durante la sesión; un descanso vacío no
+inicia cuenta regresiva. Solo un guion explícito señala peso corporal.
+
+**Formato anterior (hasta el 20/12/2026):**
+
 La planilla tiene una hoja por bloque de la periodización:
 
 - `Contexto`, `Tablas de Referencia`, `Selección de Ejercicios` (no se consumen).
@@ -239,7 +258,10 @@ Los días dentro de una misma semana se repiten en bloques verticales de ~12 fil
 
 ```
 1. Calcular fecha local en zona America/Santiago.
-2. Para cada hoja cuyo nombre empieza con "Mesociclo" o sea "Semana de PR":
+2. Desde 21/12/2026, calcular semana y día laboral desde el inicio de la
+   temporada 2027 y leer la pestaña `Semana N` correspondiente. Sábado y
+   domingo devuelven día de descanso con las fechas adyacentes.
+3. Antes de esa fecha, para cada hoja cuyo nombre empieza con "Mesociclo" o sea "Semana de PR":
    a. Leer las filas 1 y 2 completas (todas las columnas usadas).
    b. Por cada bloque de "Semana N" encontrado en la fila 1:
       - Iterar Día 1..4 (offsets verticales conocidos).
@@ -285,8 +307,10 @@ type SerieProgramada = {
   numero: number;                    // 1, 2, 3...
   repeticionesProgramadas: number | string; // a veces "8-10"; en top/back-off la serie 1 trae el top y el resto el back-off
   rpeProgramado: number | null;      // intensidad objetivo 1..10, null si "-"
-  pesoSugeridoKg: number | null;     // editable; null si peso corporal / "-"
-  descansoPrescritoSeg: number;      // parseado desde "1,5 min" → 90, o desde número en minutos "4" → 240
+  rirProgramado?: string | null;     // temporada 2027: rango literal, ej. "RIR 2–3"
+  pesoSugeridoKg: number | null;     // null si no hay sugerencia o es peso corporal
+  esPesoCorporal?: boolean;          // distingue un guion explícito de una celda vacía
+  descansoPrescritoSeg: number | null; // null si la planilla no prescribe descanso
   comentarioSugerido?: string;       // comentario pre-asignado de la planilla; solo la serie 1 lo recibe
 };
 
@@ -312,8 +336,11 @@ type SerieEjecutada = {
   numero: number;
   reps: number;
   rpeProgramado: number | null;
+  rirProgramado?: string | null;
+  esDuracion?: boolean;
   pesoKg: number | null;
-  descansoPrescritoSeg: number;
+  esPesoCorporal?: boolean;
+  descansoPrescritoSeg: number | null;
   comentario: string;          // comentario propio de la serie; la serie 1 inicia con el comentario de la planilla
   completadoEn: string;
 };
@@ -454,7 +481,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-05.** La app debe consultar la planilla cada vez que se entre a la pantalla principal (sin caché persistente), garantizando que cualquier ajuste manual reciente en la planilla se refleje.
 
-**RF-06.** La pantalla principal debe identificar la sesión de hoy resolviendo la fecha local del usuario (zona horaria America/Santiago) contra los encabezados de día de las hojas de mesociclo.
+**RF-06.** La pantalla principal identifica la sesión de hoy en zona horaria America/Santiago. Hasta el 20/12/2026 usa las fechas de los encabezados de mesociclo; desde el 21/12/2026 usa los días 1–5, de lunes a viernes, de cada pestaña semanal de la temporada 2027.
 
 **RF-07.** Si hoy es un día sin entreno programado, la app debe mostrar el mensaje correspondiente y el próximo entreno previsto, con un botón secundario `Iniciar otro día` que permita elegir manualmente cualquier día programado dentro del mesociclo activo.
 
@@ -464,11 +491,11 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-10.** Cada ejercicio debe renderizarse con su orden, nombre y tantas filas de **serie** como indique la planilla, cada una con su propio comentario opcional. La interfaz debe usar `Serie 1`, `Serie 2`, etc.; nunca `Set 1` ni `set`. El usuario puede tocar cualquier tarjeta de ejercicio incompleto para seleccionarlo y ejecutarlo fuera del orden programado; al terminar ese ejercicio, el sistema auto-avanza al ejercicio incompleto de menor índice.
 
-**RF-11.** Cada serie debe mostrar, en este orden lógico: número de serie, repeticiones programadas/editables, intensidad programada en formato `RPE @ N` (1–10), peso sugerido editable y descanso prescrito para esa serie.
+**RF-11.** Cada serie debe mostrar, en este orden lógico: número de serie, repeticiones programadas/editables, intensidad programada (`RPE @ N` en el formato anterior, RIR literal en 2027), peso sugerido editable si existe y descanso prescrito si existe. En 2027, peso y descanso vacíos se muestran como campos sin sugerencia que Omar puede completar.
 
 **RF-12.** Para ejercicios con peso `-` en la planilla (peso corporal), el input de peso debe ocultarse y la serie debe mostrar `peso corporal` o equivalente.
 
-**RF-13.** El botón `Serie completada` de cada serie debe: (a) marcar la serie como completada y dejar sus datos en modo lectura (reabribles para editar, ver RF-26), (b) registrar la marca de tiempo, (c) iniciar automáticamente la cuenta regresiva de descanso usando el valor prescrito convertido a segundos.
+**RF-13.** El botón `Serie completada` de cada serie debe: (a) marcar la serie como completada y dejar sus datos en modo lectura (reabribles para editar, ver RF-26), (b) registrar la marca de tiempo, (c) iniciar automáticamente la cuenta regresiva si existe un descanso prescrito o ingresado mayor que cero. Si sigue vacío, no inicia cuenta regresiva.
 
 **RF-14.** El cronómetro de descanso debe mostrarse como un overlay grande con cuenta regresiva en `MM:SS`, y debe ofrecer exactamente tres acciones: `+30s`, `Pausa/Reanudar`, `Terminar`.
 
@@ -494,7 +521,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-25.** Toda la interfaz debe respetar el sistema de diseño definido en la sección 8: tema oscuro `--bg-base`, acento `--accent`, tipografía sistema, geometría y componentes especificados.
 
-**RF-26.** Cualquier serie ya completada (del ejercicio en curso o de uno terminado antes) debe poder reabrirse para edición mediante un botón `Editar`, sin importar que ya no sea la serie activa. Al reabrirla se muestran los mismos controles de la serie activa para ajustar repeticiones, peso y comentario; la intensidad programada sigue siendo de solo lectura y el descanso no se reinicia. Los cambios se persisten en `localStorage` (RF-23) y se reflejan en el resumen y el email. Un botón `Listo` cierra la edición y la serie vuelve a su vista de solo lectura.
+**RF-26.** Cualquier serie ya completada (del ejercicio en curso o de uno terminado antes) debe poder reabrirse para edición mediante un botón `Editar`, sin importar que ya no sea la serie activa. Al reabrirla se muestran los mismos controles de la serie activa para ajustar repeticiones, peso, descanso cuando no fue prescrito y comentario; la intensidad programada sigue siendo de solo lectura y el descanso no se reinicia. Los cambios se persisten en `localStorage` (RF-23) y se reflejan en el resumen y el email. Un botón `Listo` cierra la edición y la serie vuelve a su vista de solo lectura.
 
 ## 11. Requisitos no funcionales (RNF)
 
@@ -773,6 +800,10 @@ Todas las rutas viven bajo `/api/*`. Todas las respuestas son JSON. Todas requie
 | GET | `/api/workout/by-date?date=YYYY-MM-DD` | - | `WorkoutDay` | 404 si no hay entreno ese día |
 | POST | `/api/workout/submit` | `SesionCompletada` | `{ enviado: true, messageId: string }` | 502 si falla Apps Script |
 | GET | `/api/health` | - | `{ ok: true, version }` | - |
+
+Desde el 21/12/2026 los dos endpoints de lectura usan las pestañas semanales
+del XLSX. `WorkoutDay` incluye `rirProgramado`, `esPesoCorporal` y descanso
+nullable según §7; las fechas anteriores conservan el formato previo.
 
 ### 14.1 Flujo de envío de email (worker → Apps Script)
 

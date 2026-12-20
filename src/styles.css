@@ -387,6 +387,7 @@ body {
 .serie-field-value { color: var(--accent); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .serie-field .stepper { gap: 14px; }
 .serie-field .stepper-value { color: var(--accent); padding: 0 6px; width: 110px; min-width: 110px; text-align: center; white-space: nowrap; }
+.serie-number-input { width: min(50%, 156px); padding: 10px 12px; text-align: right; }
 
 /* ─── Stepper ─── */
 .stepper-group { display: flex; flex-direction: column; gap: 4px; }
@@ -420,6 +421,9 @@ body {
 /* Ajustes para el ancho del iPhone 12 (390 pt). */
 @media (max-width: 400px) {
   .workout-header { gap: 8px; }
+  .exercise-card { padding: 12px; }
+  .exercise-card-header { gap: 4px; }
+  .exercise-num { min-width: 16px; }
   .stars-row { gap: 0; }
   .serie-field { gap: 8px; }
   .serie-field-label { font-size: 15px; }

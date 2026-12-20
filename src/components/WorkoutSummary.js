@@ -68,9 +68,10 @@ export default function WorkoutSummary({ workout, onStart, onLogout, onSelectDay
               </div>
               <p class="exercise-preview-meta">
                 ${ej.seriesProgramadas.length} series
-                · ${s?.repeticionesProgramadas} reps
+                · ${s?.repeticionesProgramadas}${typeof s?.repeticionesProgramadas === 'number' ? ' reps' : ''}
                 ${s?.rpeProgramado != null ? ` · RPE @${s.rpeProgramado}` : ''}
-                ${s?.pesoSugeridoKg != null ? ` · ${s.pesoSugeridoKg} kg` : ' · corporal'}
+                ${s?.rirProgramado ? ` · ${s.rirProgramado}` : ''}
+                ${s?.pesoSugeridoKg != null ? ` · ${s.pesoSugeridoKg} kg` : s?.esPesoCorporal !== false ? ' · corporal' : ''}
               </p>
             </div>
           `

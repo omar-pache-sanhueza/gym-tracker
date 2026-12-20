@@ -1,9 +1,53 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { onRequestGet } from './today.js'
+import { onRequestGet as byDateGet } from './by-date.js'
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('GET /api/workout/today', () => {
+  it('lee la temporada 2027 y conserva el RIR sin inventar peso ni descanso', async () => {
+    const csv = readFileSync(new URL('../../lib/__fixtures__/season2027-week1.csv', import.meta.url), 'utf8')
+    const fetchMock = vi.fn(async url => new Response(
+      url.includes('Semana%202') ? csv.replace('SEMANA 1', 'SEMANA 2') : csv,
+      { headers: { 'content-type': 'text/csv; charset=utf-8' } }
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await onRequestGet({
+      request: new Request('https://example.test/api/workout/today?fecha=2026-12-21'),
+      env: {},
+    })
+    const workout = await response.json()
+    expect(response.status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toContain('sheet=Semana%201')
+    expect(workout.ejercicios[0].seriesProgramadas[0]).toMatchObject({
+      repeticionesProgramadas: 4,
+      rirProgramado: 'RIR 2–3',
+      esPesoCorporal: false,
+      pesoSugeridoKg: null,
+      descansoPrescritoSeg: null,
+    })
+
+    const rest = await onRequestGet({
+      request: new Request('https://example.test/api/workout/today?fecha=2026-12-26'),
+      env: {},
+    })
+    expect((await rest.json()).anterior.fecha).toBe('2026-12-25')
+
+    const selected = await byDateGet({
+      request: new Request('https://example.test/api/workout/by-date?date=2026-12-21'),
+      env: {},
+    })
+    expect(selected.status).toBe(200)
+    const missing = await byDateGet({
+      request: new Request('https://example.test/api/workout/by-date?date=2026-12-26'),
+      env: {},
+    })
+    expect(missing.status).toBe(404)
+  })
+
   it('lee la semana desplazada y devuelve sus series por fase', async () => {
     const week4Col = 37
     const week4Row = (...cells) => new Array(week4Col).fill('').concat(cells)

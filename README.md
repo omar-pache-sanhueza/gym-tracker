@@ -10,7 +10,7 @@ Web app personal mobile-first para registrar sesiones de gimnasio. Lee la planil
 
 - **Frontend:** HTML + CSS + Preact con HTM (sin JSX build step), Vite como bundler.
 - **Backend:** Cloudflare Pages Functions (runtime Workers V8) con Hono.
-- **Datos:** lectura de Google Sheets vía API key. Sin base de datos.
+- **Datos:** lectura de la planilla anterior vía Google Sheets API y de la temporada 2027 desde las pestañas CSV del XLSX público. Sin base de datos.
 - **Email:** Google Apps Script Web App como webhook (Gmail personal del usuario).
 - **Hosting:** Cloudflare Pages, subdominio `*.pages.dev`.
 
