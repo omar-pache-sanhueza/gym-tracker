@@ -40,6 +40,14 @@ function weight(value) {
   return Number.isFinite(parsed) ? parsed : null
 }
 
+function intensityText(value, heading) {
+  const raw = String(value || '').trim()
+  if (!raw || raw === '—' || raw === '-') return ''
+  if (/^(RIR|RPE)\b/i.test(raw)) return raw
+  const type = String(heading || '').trim().toUpperCase()
+  return /^(RIR|RPE)$/.test(type) ? `${type} ${raw}` : raw
+}
+
 /**
  * Devuelve las fechas de entreno indicadas por una hoja Semana N.
  * @param {string[][]} values
@@ -78,6 +86,7 @@ export function findSeasonWorkout(values, week, targetDate) {
       if (!reps.length) break
       const peso = weight(row[5])
       const pesoCorporal = String(row[5] || '').trim() === '—' || String(row[5] || '').trim() === '-'
+      const intensidadProgramada = intensityText(row[4], header[4])
       ejercicios.push({
         orden: ejercicios.length + 1,
         nombre: String(row[0]).trim(),
@@ -85,10 +94,11 @@ export function findSeasonWorkout(values, week, targetDate) {
           numero: index + 1,
           repeticionesProgramadas: repetitions(rep),
           rpeProgramado: null,
-          rirProgramado: String(row[4] || '').trim() || null,
+          rirProgramado: /^RIR$/i.test(String(header[4] || '').trim()) ? String(row[4] || '').trim() || null : null,
+          intensidadProgramada,
           pesoSugeridoKg: peso,
           esPesoCorporal: pesoCorporal,
-          descansoPrescritoSeg: suggestRestSeconds(row[0], row[4]),
+          descansoPrescritoSeg: suggestRestSeconds(row[0], intensidadProgramada),
           comentarioSugerido: index === 0 ? String(row[1] || '').trim() : '',
         })),
       })

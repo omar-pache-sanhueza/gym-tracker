@@ -40,6 +40,7 @@ describe('temporada 2027', () => {
     expect(workout.ejercicios[0].nombre).toBe('Press banca cerrado, pausa 2 s')
     expect(workout.ejercicios[0].seriesProgramadas[0]).toMatchObject({
       numero: 1, repeticionesProgramadas: 4, rirProgramado: 'RIR 2–3',
+      intensidadProgramada: 'RIR 2–3',
       pesoSugeridoKg: null, esPesoCorporal: false, descansoPrescritoSeg: 180,
       comentarioSugerido: 'Agarre cerrado, pausa de 2 seg en el pecho',
     })
@@ -68,5 +69,16 @@ describe('temporada 2027', () => {
 
   it('ignora bloques sin formato de ejercicios', () => {
     expect(findSeasonWorkout([['DÍA 1 · SIN DATOS']], 1, '2026-12-21')).toBeNull()
+  })
+
+  it('admite una semana futura con columna RPE en el mismo campo de intensidad', () => {
+    const values = [
+      ['DÍA 1 · BANCA'],
+      ['EJERCICIO', 'INDICACIONES', 'SERIES', 'REPS', 'RPE'],
+      ['Press banca', '', '2', '5', '8'],
+    ]
+    const serie = findSeasonWorkout(values, 2, '2026-12-28').ejercicios[0].seriesProgramadas[0]
+    expect(serie.intensidadProgramada).toBe('RPE 8')
+    expect(serie.rirProgramado).toBeNull()
   })
 })

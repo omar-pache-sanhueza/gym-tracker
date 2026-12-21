@@ -2,7 +2,7 @@ import { html } from 'htm/preact'
 import { useState, useEffect, useRef, useCallback } from 'preact/hooks'
 import { useElapsedSeconds, useCountdown, fmtHMS, fmtMS } from '../lib/timer.js'
 import { scheduleBeepIn, beepNow, unlockAudio, vibrate } from '../lib/audio.js'
-import { programmedRirValue } from '../lib/rir.js'
+import { programmedIntensity, restoredIntensity } from '../lib/intensityText.js'
 
 function firstIncomplete(ejercicios) {
   return ejercicios.findIndex(ej => !ej.series.every(s => s.completada))
@@ -20,8 +20,8 @@ function initEjercicios(workout) {
       esDuracion: typeof s.repeticionesProgramadas === 'string' && /\b(?:seg|s)\b/i.test(s.repeticionesProgramadas),
       rpeProgramado: s.rpeProgramado,
       rirProgramado: s.rirProgramado ?? null,
-      rpeReal: null,
-      rirReal: programmedRirValue(s.rirProgramado),
+      intensidadProgramada: s.intensidadProgramada ?? null,
+      intensidad: programmedIntensity(s),
       pesoKg: s.pesoSugeridoKg,
       esPesoCorporal: s.esPesoCorporal ?? (s.pesoSugeridoKg === null),
       sinPesoSugerido: s.pesoSugeridoKg == null && s.esPesoCorporal === false,
@@ -40,18 +40,12 @@ export function restoreEjercicios(workout, savedEjercicios) {
     ...ej,
     series: ej.series.map(s => ({
       ...s,
-      rirReal: s.rirReal == null ? programmedRirValue(s.rirProgramado) : s.rirReal,
+      intensidad: restoredIntensity(s),
     })),
   }))
 }
 
-function validIntensity(serie, isSeason2027) {
-  const value = isSeason2027 ? serie.rirReal : serie.rpeReal
-  if (isSeason2027 && value == null && programmedRirValue(serie.rirProgramado) == null) return true
-  return Number.isFinite(value) && value >= (isSeason2027 ? 0 : 1) && value <= 10
-}
-
-// Steppers de reps/intensidad/peso, compartidos por la serie activa y la edición
+// Controles de serie compartidos por la serie activa y la edición
 // de una serie ya completada. Componente estable (definido fuera del render) para
 // que el textarea hermano no pierda foco entre tipeos.
 function OptionalNumberInput({ value, onChange, label, placeholder = 'Sin sugerencia' }) {
@@ -66,7 +60,7 @@ function OptionalNumberInput({ value, onChange, label, placeholder = 'Sin sugere
     }} />`
 }
 
-function SerieSteppers({ serie, onReps, onPeso, onIntensity, isSeason2027 }) {
+function SerieSteppers({ serie, onReps, onPeso, onIntensity }) {
   return html`
     <div class="serie-field">
       <span class="serie-field-label">${serie.esDuracion ? 'Segundos' : 'Repeticiones'}</span>
@@ -79,26 +73,11 @@ function SerieSteppers({ serie, onReps, onPeso, onIntensity, isSeason2027 }) {
       </div>
     </div>
 
-    ${serie.rpeProgramado != null && html`
-      <div class="serie-field">
-        <span class="serie-field-label">Intensidad</span>
-        <span class="serie-field-value">RPE @${serie.rpeProgramado}</span>
-      </div>
-    `}
-    ${serie.rirProgramado && html`
-      <div class="serie-field">
-        <span class="serie-field-label">Intensidad</span>
-        <span class="serie-field-value">${serie.rirProgramado}</span>
-      </div>
-    `}
-
-    <div class="serie-field">
-      <span class="serie-field-label">${isSeason2027 ? 'RIR real' : 'RPE real'}</span>
-      <${OptionalNumberInput}
-        value=${isSeason2027 ? serie.rirReal : serie.rpeReal}
-        onChange=${onIntensity}
-        label=${isSeason2027 ? 'RIR real de esta serie' : 'RPE real de esta serie'}
-        placeholder=${isSeason2027 ? '0–10' : '1–10'} />
+    <div class="serie-field serie-intensity-field">
+      <span class="serie-field-label">Intensidad</span>
+      <input class="input-field serie-intensity-input" aria-label="Intensidad de esta serie"
+        type="text" value=${serie.intensidad} placeholder="RIR o RPE (opcional)"
+        onInput=${e => onIntensity(e.target.value)} />
     </div>
 
     <div class="serie-field">
@@ -142,8 +121,6 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
     return idx >= 0 ? idx : 0
   })
   const [rest, setRest] = useState(null)
-  const [serieError, setSerieError] = useState(null)
-  const isSeason2027 = workout.mesociclo?.startsWith('Temporada 2027')
   const [showExitConfirm, setShowExitConfirm] = useState(false)
   const closeExitConfirm = useCallback(() => setShowExitConfirm(false), [])
   const wakeLockRef = useRef(null)
@@ -196,12 +173,6 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
   function handleSerieDone(ejIdx, serieIdx) {
     const ej = ejercicios[ejIdx]
     const serie = ej.series[serieIdx]
-    const minimum = isSeason2027 ? 0 : 1
-    if (!validIntensity(serie, isSeason2027)) {
-      setSerieError(`Ingresa ${isSeason2027 ? 'RIR' : 'RPE'} real entre ${minimum} y 10 antes de completar la serie.`)
-      return
-    }
-    setSerieError(null)
     unlockAudio()
     const desc = serie.descansoPrescritoSeg
 
@@ -244,26 +215,11 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
     if (desc > 0) setRest({ secs: desc, key: `${ejIdx}-${serieIdx}`, last, next })
   }
 
-  function finishEditing(serie) {
-    const minimum = isSeason2027 ? 0 : 1
-    if (!validIntensity(serie, isSeason2027)) {
-      setSerieError(`Ingresa ${isSeason2027 ? 'RIR' : 'RPE'} real entre ${minimum} y 10.`)
-      return
-    }
-    setSerieError(null)
+  function finishEditing() {
     setEditKey(null)
   }
 
   function handleFinish() {
-    for (let ejIdx = 0; ejIdx < ejercicios.length; ejIdx++) {
-      const serieIdx = ejercicios[ejIdx].series.findIndex(s => !validIntensity(s, isSeason2027))
-      if (serieIdx >= 0) {
-        setSelectedEjIdx(ejIdx)
-        setEditKey(`${ejIdx}-${serieIdx}`)
-        setSerieError(`Registra el ${isSeason2027 ? 'RIR' : 'RPE'} real de esta serie antes de finalizar.`)
-        return
-      }
-    }
     onDone(ejercicios.map(ej => ({
       orden: ej.orden,
       nombre: ej.nombre,
@@ -272,8 +228,7 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
         reps: s.reps,
         rpeProgramado: s.rpeProgramado,
         rirProgramado: s.rirProgramado,
-        rpeReal: s.rpeReal,
-        rirReal: s.rirReal,
+        intensidad: s.intensidad,
         esDuracion: s.esDuracion,
         pesoKg: s.esPesoCorporal ? null : s.pesoKg,
         esPesoCorporal: s.esPesoCorporal,
@@ -332,10 +287,9 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
 
                             <${SerieSteppers}
                               serie=${serie}
-                              isSeason2027=${isSeason2027}
                               onReps=${reps => updateSerie(ejIdx, serieIdx, { reps })}
                               onPeso=${pesoKg => updateSerie(ejIdx, serieIdx, { pesoKg })}
-                              onIntensity=${value => updateSerie(ejIdx, serieIdx, isSeason2027 ? { rirReal: value } : { rpeReal: value })}
+                              onIntensity=${intensidad => updateSerie(ejIdx, serieIdx, { intensidad })}
                             />
 
                             <${DescansoField} serie=${serie}
@@ -349,8 +303,6 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
                               rows="2"
                               style="resize:none"
                             />
-
-                            ${serieError && html`<p class="msg-error" role="alert">${serieError}</p>`}
 
                             <button
                               type="button"
@@ -368,10 +320,9 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
 
                             <${SerieSteppers}
                               serie=${serie}
-                              isSeason2027=${isSeason2027}
                               onReps=${reps => updateSerie(ejIdx, serieIdx, { reps })}
                               onPeso=${pesoKg => updateSerie(ejIdx, serieIdx, { pesoKg })}
-                              onIntensity=${value => updateSerie(ejIdx, serieIdx, isSeason2027 ? { rirReal: value } : { rpeReal: value })}
+                              onIntensity=${intensidad => updateSerie(ejIdx, serieIdx, { intensidad })}
                             />
 
                             <${DescansoField} serie=${serie}
@@ -386,13 +337,11 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
                               style="resize:none"
                             />
 
-                            ${serieError && html`<p class="msg-error" role="alert">${serieError}</p>`}
-
                             <button
                               type="button"
                               class="btn-secondary"
                               style="margin-top:8px"
-                              onClick=${() => finishEditing(serie)}
+                              onClick=${finishEditing}
                             >Listo</button>
                           </div>
                         ` : html`
@@ -400,20 +349,18 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
                           ${serie.completada ? html`
                             <span class="serie-done-data">
                               ${serie.reps} ${serie.esDuracion ? 'segundos' : 'repeticiones'}
-                              ${serie.rpeReal != null ? html` <span class="rpe-badge">RPE ${String(serie.rpeReal).replace('.', ',')}</span>` : ''}
-                              ${serie.rirReal != null ? html` <span class="rpe-badge">RIR ${String(serie.rirReal).replace('.', ',')}</span>` : ''}
+                              ${serie.intensidad ? html` <span class="rpe-badge">${serie.intensidad}</span>` : ''}
                               ${!serie.esPesoCorporal && serie.pesoKg != null ? html` · ${serie.pesoKg} kg` : ''}
                               ${serie.esPesoCorporal ? html` · peso corporal` : ''}
                               · descanso ${serie.descansoPrescritoSeg == null ? 'sin registrar' : fmtMS(serie.descansoPrescritoSeg)}
                             </span>
                             <span class="serie-check">✓</span>
                             <button type="button" class="btn-ghost small serie-edit-btn"
-                              onClick=${() => { setSerieError(null); setEditKey(`${ejIdx}-${serieIdx}`) }}>Editar</button>
+                              onClick=${() => setEditKey(`${ejIdx}-${serieIdx}`)}>Editar</button>
                           ` : html`
                             <span class="serie-pending-data">
                               ${serie.reps} ${serie.esDuracion ? 'segundos' : 'repeticiones'}
-                              ${serie.rpeProgramado != null ? ` RPE @${serie.rpeProgramado}` : ''}
-                              ${serie.rirProgramado ? ` ${serie.rirProgramado}` : ''}
+                              ${serie.intensidad ? ` ${serie.intensidad}` : ''}
                               ${!serie.esPesoCorporal && serie.pesoKg != null ? ` · ${serie.pesoKg} kg` : ''}
                             </span>
                           `}

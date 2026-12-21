@@ -1,21 +1,26 @@
 import { expect, it } from 'vitest'
 import { calculateIntensityAverages } from './intensity.js'
 
-it('promedia el RIR real de cada serie, sin usar el rango programado', () => {
+it('conserva los rangos de RIR al calcular el promedio', () => {
   const result = calculateIntensityAverages([
-    { series: [{ rirProgramado: 'RIR 2–3', rirReal: 2 }, { rirProgramado: 'RIR 2–3', rirReal: 3 }] },
-    { series: [{ rirProgramado: 'RIR 1–2', rirReal: 1 }, { rirProgramado: '—' }] },
+    { series: [{ intensidad: 'RIR 2–3' }, { intensidad: 'RIR 2–3' }] },
+    { series: [{ intensidad: 'RIR 1–2' }, { intensidad: '—' }] },
   ])
-  expect(result).toEqual([{ tipo: 'RIR', valor: 2, cantidadSeries: 3 }])
+  expect(result).toEqual([{ tipo: 'RIR', valor: '1,7–2,7', cantidadSeries: 3 }])
 })
 
-it('mantiene RPE y RIR separados sin inventar equivalencias', () => {
+it('separa RPE y RIR y excluye texto que no permite calcular un promedio', () => {
   expect(calculateIntensityAverages([
-    { series: [{ rpeProgramado: 8, rpeReal: 9 }, { rpeProgramado: 7.5, rpeReal: 7.5 }] },
-    { series: [{ rirProgramado: 'RIR 2', rirReal: 2 }] },
+    { series: [{ intensidad: 'RPE 9' }, { intensidad: 'RPE 7,5' }] },
+    { series: [{ intensidad: 'RIR 2' }, { intensidad: 'RIR 2, muy justo' }] },
   ])).toEqual([
     { tipo: 'RIR', valor: 2, cantidadSeries: 1 },
     { tipo: 'RPE', valor: 8.3, cantidadSeries: 2 },
   ])
-  expect(calculateIntensityAverages([{ series: [{ rirProgramado: '—' }] }])).toEqual([])
+  expect(calculateIntensityAverages([{ series: [{ intensidad: 'Sin dato' }] }])).toEqual([])
+})
+
+it('preserva el rango si todas las series tienen el mismo RIR programado', () => {
+  expect(calculateIntensityAverages([{ series: [{ intensidad: 'RIR 2-3' }, { intensidad: 'RIR 2-3' }] }]))
+    .toEqual([{ tipo: 'RIR', valor: '2–3', cantidadSeries: 2 }])
 })

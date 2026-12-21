@@ -15,9 +15,9 @@
 
 El propósito es reemplazar el flujo manual actual (mirar la planilla en Drive, cronometrar con el reloj del teléfono y anotar pesos/repeticiones a mano) por una interfaz táctil optimizada para móvil con cronómetro general, descansos por serie y registro guiado de lo ejecutado. El usuario en algún momento del día pasará en limpio de forma manual en la planilla lo enviado al correo.
 
-La unidad operativa de ejecución es la **serie**. La UI no debe usar la palabra inglesa `set`; debe mostrar `Serie 1`, `Serie 2`, etc. Cada serie muestra repeticiones, intensidad programada en formato `RPE @ N`, peso sugerido editable y descanso prescrito para esa serie.
+La unidad operativa de ejecución es la **serie**. La UI no debe usar la palabra inglesa `set`; debe mostrar `Serie 1`, `Serie 2`, etc. Cada serie muestra repeticiones, un campo de intensidad precargado con RIR o RPE, peso editable y descanso editable.
 
-La app no debe mostrar indicadores agregados de carga como volumen total, peso total, tonelaje diario o tonelaje semanal. El resumen se limita a: ejercicios del día, series ejecutadas, indicadores de bienestar, promedio de intensidad programada por serie, comentario por serie, comentario general y duración automática.
+La app no debe mostrar indicadores agregados de carga como volumen total, peso total, tonelaje diario o tonelaje semanal. El resumen se limita a: ejercicios del día, series ejecutadas, indicadores de bienestar, promedio de intensidades interpretables por serie, comentario por serie, comentario general y duración automática.
 
 **No es una app nativa.** No hay Swift, no hay Xcode, no hay App Store. Es una web tradicional que el navegador puede opcionalmente "instalar" como ícono en el home.
 
@@ -46,7 +46,7 @@ Que Omar pueda llegar al gimnasio, abrir Gym Tracker en Safari de su iPhone 12, 
 - Soporte para tablets, escritorio o navegadores antiguos.
 - Registro de cardio/caminata complementaria; la planilla menciona "completar con caminata o trote suave", pero eso queda fuera del tracker.
 - Aplicación nativa iOS o Android.
-- La serie muestra la intensidad programada y permite registrar la intensidad real: RPE por serie en 2026 y RIR por serie en 2027. El cierre calcula el promedio de los valores reales, sin pedir una valoración general.
+- La serie tiene un solo campo de texto `Intensidad`, precargado con el RIR o RPE literal de la planilla y editable libremente. El cierre calcula el promedio de las entradas numéricas interpretables, sin pedir una valoración general.
 
 ## 3. Actores
 
@@ -67,9 +67,9 @@ Que Omar pueda llegar al gimnasio, abrir Gym Tracker en Safari de su iPhone 12, 
 | Escritura en la planilla | **No**, solo lectura | No requiere OAuth ni credenciales rotables; basta con una API key de Google |
 | Pre-llenado de campos | **Sí**, valores del sheet como sugerencia editable | Reduce tecleo; usuario solo modifica lo que cambió |
 | Terminología de ejecución | **Serie**, no `set` | UI, modelo de datos y email deben decir `serie` / `series` |
-| Intensidad | `RPE @1–10` programado por serie | Se muestra como objetivo; no se pide RPE real por serie |
+| Intensidad | Texto RIR o RPE por serie | Se precarga desde la planilla y se puede editar libremente |
 | Bienestar | 6 indicadores con escala de 1 a 5 estrellas | Sueño, motivación, energía, estrés, salud articular y recuperación muscular |
-| Intensidad al cierre | Promedio de intensidad real ingresada por serie | RIR y RPE se promedian por separado |
+| Intensidad al cierre | Promedio de entradas interpretables por serie | RIR y RPE se promedian por separado; los rangos se conservan como rangos |
 | Duración | Automática | Desde la confirmación de bienestar / `Iniciar entrenamiento` hasta `Finalizar entrenamiento y enviar` |
 | Indicadores de carga agregada | **No se muestran** | Sin peso total, tonelaje, volumen diario/semanal ni sRPE |
 | Historial en la app | **No**, el email es el archivo histórico | No requiere base de datos |
@@ -311,6 +311,7 @@ type SerieProgramada = {
   repeticionesProgramadas: number | string; // a veces "8-10"; en top/back-off la serie 1 trae el top y el resto el back-off
   rpeProgramado: number | null;      // intensidad objetivo 1..10, null si "-"
   rirProgramado?: string | null;     // temporada 2027: rango literal, ej. "RIR 2–3"
+  intensidadProgramada?: string;     // texto literal para RIR o RPE en hojas semanales
   pesoSugeridoKg: number | null;     // null si no hay sugerencia o es peso corporal
   esPesoCorporal?: boolean;          // distingue un guion explícito de una celda vacía
   descansoPrescritoSeg: number | null; // tiempo inicial: planilla 2026 o sugerencia histórica 2027
@@ -338,8 +339,7 @@ type SerieEjecutada = {
   reps: number;
   rpeProgramado: number | null;
   rirProgramado?: string | null;
-  rpeReal?: number | null;           // valor ingresado al completar cada serie del formato 2026
-  rirReal?: number | null;           // en 2027 se precarga desde el objetivo y el usuario puede editarlo
+  intensidad: string;                // RIR o RPE literal precargado; texto libre editable por serie
   esDuracion?: boolean;
   pesoKg: number | null;
   esPesoCorporal?: boolean;
@@ -362,7 +362,7 @@ Si la planilla entrega `Series = 4`, `Repeticiones = 8`, `RPE = 8`, `Peso = 60` 
 ]
 ```
 
-El usuario puede editar repeticiones y peso de cada serie. La intensidad `RPE @` se muestra como objetivo programado y no se edita durante la sesión, salvo que el diseño futuro agregue explícitamente edición de programación.
+El usuario puede editar repeticiones, peso e intensidad de cada serie. La intensidad se precarga con el texto programado sin transformar rangos en decimales.
 
 **Expansión con esquema top / back-off.** Si la planilla entrega `Series = 4`, `Repeticiones = 5 top / 7 back-off`, `Peso = 70 / 62,5`, la expansión asigna a la serie 1 el valor izquierdo (top) y a las series 2..4 el valor derecho (back-off):
 
@@ -438,12 +438,12 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **Selector de estrellas 1–5:** cinco botones táctiles de al menos 44×44 pt. Las estrellas seleccionadas usan `--accent`; las no seleccionadas usan `--text-tertiary`. Debe tener label visible y `aria-label` por valor. Para `estrés`, la escala es de bienestar: 1 estrella = estrés muy alto, 5 estrellas = estrés muy bajo.
 
-**Promedio de intensidad al cierre:** cifra calculada automáticamente a partir de la intensidad real registrada en cada serie. Se muestra el tipo (`RIR` o `RPE`), la cantidad de series consideradas y el promedio con coma decimal.
+**Promedio de intensidad al cierre:** se calcula automáticamente a partir de entradas que consisten solo en `RIR` o `RPE` y un número o rango válido. Los extremos de los rangos se promedian por separado; `RIR 2–3` conserva el rango `2–3`. El texto libre queda registrado por serie, pero no participa en el promedio. Se muestra el tipo (`RIR` o `RPE`) y la cantidad de series consideradas.
 
 **Card de ejercicio:** fondo `--bg-elev-1`, radio 16 px, borde izquierdo 3 px `--accent` cuando el ejercicio está activo; borde izquierdo transparente cuando está colapsado.
 
 **Fila de serie:**
-- Pendiente: etiqueta `Serie N`, inputs visibles para repeticiones y peso, intensidad programada visible como `RPE @ N`, descanso visible, botón `Serie completada`.
+- Pendiente: etiqueta `Serie N`, inputs visibles para repeticiones, intensidad, peso y descanso, botón `Serie completada`.
 - En progreso: highlight sutil con `--accent-soft` de fondo.
 - Completada: `Serie N` y datos ejecutados en `--accent`, con un check y un botón ghost `Editar` que reabre la serie para ajustar repeticiones, peso y comentario (ver RF-26).
 
@@ -494,7 +494,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-10.** Cada ejercicio debe renderizarse con su orden, nombre y tantas filas de **serie** como indique la planilla, cada una con su propio comentario opcional. La interfaz debe usar `Serie 1`, `Serie 2`, etc.; nunca `Set 1` ni `set`. El usuario puede tocar cualquier tarjeta de ejercicio incompleto para seleccionarlo y ejecutarlo fuera del orden programado; al terminar ese ejercicio, el sistema auto-avanza al ejercicio incompleto de menor índice.
 
-**RF-11.** Cada serie debe mostrar número, repeticiones editables, intensidad programada (`RPE @ N` en 2026, RIR literal en 2027), entrada de intensidad real por serie, peso editable y descanso sugerido editable. En 2027 el RIR real se precarga con el objetivo programado; si es un rango, se usa su punto medio (por ejemplo, `RIR 2–3` inicia en `2,5`). Se puede editar por serie. Si no hay RIR programado (`—`), el campo queda vacío y es opcional. Las sugerencias de descanso de 2027 se basan en los mesociclos 3–5 de 2026: levantamientos principales 4 min, variantes 3 min, accesorios 2–2,5 min y core 1 min; ante RIR ≤1 en movimientos de alta demanda se añaden 30 s.
+**RF-11.** Cada serie debe mostrar número, repeticiones editables, un solo campo de texto `Intensidad`, peso editable y descanso sugerido editable. La intensidad se precarga con el RIR o RPE literal de la planilla (por ejemplo, `RIR 2–3`); puede editarse con cualquier texto. Si la planilla indica `—`, el campo queda vacío y opcional. Las sugerencias de descanso de 2027 se basan en los mesociclos 3–5 de 2026: levantamientos principales 4 min, variantes 3 min, accesorios 2–2,5 min y core 1 min; ante RIR ≤1 en movimientos de alta demanda se añaden 30 s.
 
 **RF-12.** Para ejercicios con peso `-` en la planilla (peso corporal), el input de peso debe ocultarse y la serie debe mostrar `peso corporal` o equivalente.
 
@@ -510,7 +510,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-18.** Cada serie debe permitir ingresar un comentario opcional independiente, disponible mientras la serie está activa y también al reabrir una serie ya completada (ver RF-26). El comentario de la serie 1 se pre-carga con el texto de la columna `Comentarios del ejercicio` de la planilla (si lo hay); las demás inician vacías. La intensidad real y el comentario de cada serie se persisten y se incluyen en el resumen.
 
-**RF-19.** La pantalla de cierre debe mostrar duración calculada automáticamente, promedio de la intensidad real por cada serie ejecutada (RIR y RPE por separado, redondeo a un decimal), comentario general del día (textarea) y un resumen por serie con intensidad y descanso elegidos. No debe solicitar RPE general ni mostrar peso total, volumen total, indicadores diarios/semanales de carga ni sRPE.
+**RF-19.** La pantalla de cierre debe mostrar duración calculada automáticamente, promedio de las intensidades numéricas interpretables por serie (RIR y RPE por separado; rangos promediados por extremos), comentario general del día (textarea) y un resumen por serie con intensidad y descanso elegidos. No debe solicitar RPE general ni mostrar peso total, volumen total, indicadores diarios/semanales de carga ni sRPE.
 
 **RF-20.** El botón primario de cierre debe llamarse `Finalizar entrenamiento y enviar`. Al presionarlo, la app debe capturar `finISO`, calcular `duracionTotalSeg`, llamar al endpoint del backend con el payload completo y disparar el envío del email.
 
@@ -524,7 +524,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-25.** Toda la interfaz debe respetar el sistema de diseño definido en la sección 8: tema oscuro `--bg-base`, acento `--accent`, tipografía sistema, geometría y componentes especificados.
 
-**RF-26.** Cualquier serie ya completada debe poder reabrirse mediante `Editar`. Se pueden ajustar repeticiones, peso, intensidad real, descanso y comentario; la intensidad programada sigue siendo de solo lectura y el descanso no se reinicia. Los cambios se persisten en `localStorage` (RF-23) y se reflejan en el resumen y el email. `Listo` cierra la edición.
+**RF-26.** Cualquier serie ya completada debe poder reabrirse mediante `Editar`. Se pueden ajustar repeticiones, peso, el texto de intensidad, descanso y comentario; el descanso no se reinicia. Los cambios se persisten en `localStorage` (RF-23) y se reflejan en el resumen y el email. `Listo` cierra la edición.
 
 ## 11. Requisitos no funcionales (RNF)
 
@@ -717,7 +717,7 @@ El overlay muestra, además del cronómetro, dos bloques de contexto: arriba la 
 │  Duración automática         │
 │  01:18:42                    │
 │                              │
-│  RPE real promedio          │
+│  RPE promedio               │
 │  8 · calculado con 15 series │
 │                              │
 │  Comentario general del día  │
@@ -769,7 +769,7 @@ El overlay muestra, además del cronómetro, dos bloques de contexto: arriba la 
 │  Comentario bienestar: -                        │
 │                                                 │
 │  Duración de la sesión: 79 min                  │
-│  RPE real promedio: 8                          │
+│  RPE promedio: 8                               │
 │                                                 │
 │  Ejercicios del día                             │
 │  ┌───────────────────────────────────────────┐  │
@@ -808,8 +808,8 @@ Todas las rutas viven bajo `/api/*`. Todas las respuestas son JSON. Todas requie
 Desde el 20/12/2026 los dos endpoints de lectura usan las pestañas semanales
 del XLSX. `WorkoutDay` incluye `rirProgramado`, `esPesoCorporal` y el descanso
 sugerido según la historia 2026; las fechas anteriores conservan el formato previo.
-`SesionCompletada` enviada a `/api/workout/submit` incluye `rirReal` o `rpeReal`
-y el descanso elegido en cada `SerieEjecutada` (§7).
+`SesionCompletada` enviada a `/api/workout/submit` incluye `intensidad` como
+texto y el descanso elegido en cada `SerieEjecutada` (§7).
 
 ### 14.1 Flujo de envío de email (worker → Apps Script)
 

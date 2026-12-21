@@ -388,6 +388,8 @@ body {
 .serie-field .stepper { gap: 14px; }
 .serie-field .stepper-value { color: var(--accent); padding: 0 6px; width: 110px; min-width: 110px; text-align: center; white-space: nowrap; }
 .serie-number-input { width: min(50%, 156px); padding: 10px 12px; text-align: right; }
+.serie-intensity-field { align-items: stretch; flex-direction: column; }
+.serie-intensity-input { width: 100%; }
 
 /* ─── Stepper ─── */
 .stepper-group { display: flex; flex-direction: column; gap: 4px; }

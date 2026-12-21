@@ -25,11 +25,11 @@ export default function FinishScreen({ sesionData, onSubmit, loading, error }) {
       <div class="finish-section">
         ${intensidades.length ? intensidades.map(item => html`
           <div class="intensity-average-row">
-            <span class="finish-label">${item.tipo} real promedio</span>
+            <span class="finish-label">${item.tipo} promedio</span>
             <span class="intensity-average-value">${String(item.valor).replace('.', ',')}</span>
           </div>
           <p class="msg-secondary">Calculado con ${item.cantidadSeries} ${item.cantidadSeries === 1 ? 'serie' : 'series'}.</p>
-        `) : html`<p class="finish-label">Sin intensidad real para promediar.</p>`}
+        `) : html`<p class="finish-label">Sin intensidades numéricas para promediar.</p>`}
       </div>
 
       <div class="finish-section">
@@ -54,7 +54,7 @@ export default function FinishScreen({ sesionData, onSubmit, loading, error }) {
                 <p class="msg-secondary" style="margin:6px 0 0">
                   Serie ${s.numero}: ${s.reps} ${s.esDuracion ? 'seg' : 'reps'}
                   ${s.pesoKg != null ? ` · ${s.pesoKg} kg` : s.esPesoCorporal ? ' · peso corporal' : ''}
-                  · ${s.rirReal != null ? `RIR ${String(s.rirReal).replace('.', ',')}` : s.rpeReal != null ? `RPE ${String(s.rpeReal).replace('.', ',')}` : 'intensidad sin registrar'}
+                  · ${s.intensidad || 'intensidad sin registrar'}
                   · descanso ${s.descansoPrescritoSeg == null ? 'sin registrar' : formatDuration(s.descansoPrescritoSeg)}
                 </p>
               `)}

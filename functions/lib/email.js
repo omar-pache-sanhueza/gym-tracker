@@ -15,6 +15,12 @@ function formatDuration(secs) {
   return h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`
 }
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char])
+}
+
 /**
  * @param {object} sesion - SesionCompletada
  * @returns {string}
@@ -32,7 +38,7 @@ export function buildEmailHtml(sesion) {
         ${ej.series.map(s => `
           <tr>
             <td style="padding:3px 8px 3px 0;color:#555;white-space:nowrap;">Serie ${s.numero}</td>
-            <td style="padding:3px 8px;">${s.reps} ${s.esDuracion ? 'seg' : 'reps'} · ${s.rirReal != null ? `RIR ${String(s.rirReal).replace('.', ',')}` : s.rpeReal != null ? `RPE ${String(s.rpeReal).replace('.', ',')}` : 'intensidad sin registrar'}</td>
+            <td style="padding:3px 8px;">${s.reps} ${s.esDuracion ? 'seg' : 'reps'} · ${escapeHtml(s.intensidad || 'intensidad sin registrar')}</td>
             <td style="padding:3px 8px;">${s.pesoKg != null ? `${s.pesoKg} kg` : s.esPesoCorporal === false ? 'sin peso registrado' : 'peso corporal'}</td>
             <td style="padding:3px 0;color:#888;">${s.descansoPrescritoSeg == null ? 'descanso sin registrar' : `descanso ${formatDuration(s.descansoPrescritoSeg)}`}</td>
           </tr>
@@ -67,7 +73,7 @@ export function buildEmailHtml(sesion) {
 
   <table style="width:100%;margin:8px 0 24px;border-collapse:collapse;">
     <tr><td style="padding:4px 0;color:#555;">Duración de la sesión</td><td style="text-align:right;font-weight:600;">${Math.round(sesion.duracionTotalSeg / 60)} min</td></tr>
-    ${intensidades.map(item => `<tr><td style="padding:4px 0;color:#555;">${item.tipo} real promedio (${item.cantidadSeries} ${item.cantidadSeries === 1 ? 'serie' : 'series'})</td><td style="text-align:right;font-weight:600;">${String(item.valor).replace('.', ',')}</td></tr>`).join('')}
+    ${intensidades.map(item => `<tr><td style="padding:4px 0;color:#555;">${item.tipo} promedio (${item.cantidadSeries} ${item.cantidadSeries === 1 ? 'serie' : 'series'})</td><td style="text-align:right;font-weight:600;">${String(item.valor).replace('.', ',')}</td></tr>`).join('')}
   </table>
 
   <h3 style="font-size:15px;margin-bottom:10px;">Ejercicios del día</h3>
