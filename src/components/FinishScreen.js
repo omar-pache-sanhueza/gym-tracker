@@ -1,6 +1,5 @@
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
-import { calculateIntensityAverages } from '../../functions/lib/intensity.js'
 
 function formatDuration(secs) {
   const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60
@@ -9,7 +8,6 @@ function formatDuration(secs) {
 
 export default function FinishScreen({ sesionData, onSubmit, loading, error }) {
   const [comentario, setComentario] = useState('')
-  const intensidades = calculateIntensityAverages(sesionData.ejerciciosEjecutados)
 
   return html`
     <div class="screen-padded">
@@ -20,16 +18,6 @@ export default function FinishScreen({ sesionData, onSubmit, loading, error }) {
       <div class="finish-section">
         <p class="finish-label">Duración registrada</p>
         <p class="finish-duration">${formatDuration(sesionData.duracionTotalSeg)}</p>
-      </div>
-
-      <div class="finish-section">
-        ${intensidades.length ? intensidades.map(item => html`
-          <div class="intensity-average-row">
-            <span class="finish-label">${item.tipo} promedio</span>
-            <span class="intensity-average-value">${String(item.valor).replace('.', ',')}</span>
-          </div>
-          <p class="msg-secondary">Calculado con ${item.cantidadSeries} ${item.cantidadSeries === 1 ? 'serie' : 'series'}.</p>
-        `) : html`<p class="finish-label">Sin intensidades numéricas para promediar.</p>`}
       </div>
 
       <div class="finish-section">

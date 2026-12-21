@@ -1,5 +1,4 @@
 import { formatWellbeingForExcel } from './wellbeing.js'
-import { calculateIntensityAverages } from './intensity.js'
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -29,7 +28,6 @@ export function buildEmailHtml(sesion) {
   const fecha = new Date(`${sesion.fecha}T12:00:00`)
   const fechaStr = `${DIAS[fecha.getDay()]} ${fecha.getDate()} de ${MESES[fecha.getMonth()]} de ${fecha.getFullYear()}`
   const b = sesion.bienestarPre
-  const intensidades = calculateIntensityAverages(sesion.ejerciciosEjecutados)
 
   const ejerciciosHtml = sesion.ejerciciosEjecutados.map(ej => `
     <div style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;margin-bottom:12px;">
@@ -73,7 +71,6 @@ export function buildEmailHtml(sesion) {
 
   <table style="width:100%;margin:8px 0 24px;border-collapse:collapse;">
     <tr><td style="padding:4px 0;color:#555;">Duración de la sesión</td><td style="text-align:right;font-weight:600;">${Math.round(sesion.duracionTotalSeg / 60)} min</td></tr>
-    ${intensidades.map(item => `<tr><td style="padding:4px 0;color:#555;">${item.tipo} promedio (${item.cantidadSeries} ${item.cantidadSeries === 1 ? 'serie' : 'series'})</td><td style="text-align:right;font-weight:600;">${String(item.valor).replace('.', ',')}</td></tr>`).join('')}
   </table>
 
   <h3 style="font-size:15px;margin-bottom:10px;">Ejercicios del día</h3>
