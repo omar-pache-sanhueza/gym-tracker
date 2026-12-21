@@ -26,7 +26,7 @@ describe('GET /api/workout/today', () => {
     expect(workout.ejercicios[3].nombre).toBe('Remo pendlay pausa 2 s')
   })
 
-  it('lee la temporada 2027 y conserva el RIR sin inventar peso ni descanso', async () => {
+  it('lee la temporada 2027 y conserva el RIR y el peso con descanso sugerido', async () => {
     const csv = readFileSync(new URL('../../lib/__fixtures__/season2027-week1.csv', import.meta.url), 'utf8')
     const fetchMock = vi.fn(async url => new Response(
       url.includes('Semana%202') ? csv.replace('SEMANA 1', 'SEMANA 2') : csv,
@@ -48,7 +48,7 @@ describe('GET /api/workout/today', () => {
       rirProgramado: 'RIR 2–3',
       esPesoCorporal: false,
       pesoSugeridoKg: null,
-      descansoPrescritoSeg: null,
+      descansoPrescritoSeg: 180,
     })
 
     const eveResponse = await onRequestGet({

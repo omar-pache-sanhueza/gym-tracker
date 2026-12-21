@@ -1,3 +1,5 @@
+import { suggestRestSeconds } from './restSuggestion.js'
+
 const START_UTC = Date.UTC(2026, 11, 21)
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -86,7 +88,7 @@ export function findSeasonWorkout(values, week, targetDate) {
           rirProgramado: String(row[4] || '').trim() || null,
           pesoSugeridoKg: peso,
           esPesoCorporal: pesoCorporal,
-          descansoPrescritoSeg: null,
+          descansoPrescritoSeg: suggestRestSeconds(row[0], row[4]),
           comentarioSugerido: index === 0 ? String(row[1] || '').trim() : '',
         })),
       })

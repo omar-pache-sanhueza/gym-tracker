@@ -40,7 +40,7 @@ describe('temporada 2027', () => {
     expect(workout.ejercicios[0].nombre).toBe('Press banca cerrado, pausa 2 s')
     expect(workout.ejercicios[0].seriesProgramadas[0]).toMatchObject({
       numero: 1, repeticionesProgramadas: 4, rirProgramado: 'RIR 2–3',
-      pesoSugeridoKg: null, esPesoCorporal: false, descansoPrescritoSeg: null,
+      pesoSugeridoKg: null, esPesoCorporal: false, descansoPrescritoSeg: 180,
       comentarioSugerido: 'Agarre cerrado, pausa de 2 seg en el pecho',
     })
     expect(workout.ejercicios[0].seriesProgramadas).toHaveLength(3)
@@ -52,6 +52,7 @@ describe('temporada 2027', () => {
     expect(plancha.seriesProgramadas).toHaveLength(2)
     expect(plancha.seriesProgramadas[0]).toMatchObject({
       repeticionesProgramadas: '40 seg', rirProgramado: '—',
+      descansoPrescritoSeg: 60,
     })
   })
 

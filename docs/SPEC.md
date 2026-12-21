@@ -46,7 +46,7 @@ Que Omar pueda llegar al gimnasio, abrir Gym Tracker en Safari de su iPhone 12, 
 - Soporte para tablets, escritorio o navegadores antiguos.
 - Registro de cardio/caminata complementaria; la planilla menciona "completar con caminata o trote suave", pero eso queda fuera del tracker.
 - Aplicación nativa iOS o Android.
-- RPE real por serie. La serie muestra la **intensidad programada** (`RPE @1–10` o RIR en 2027) y el cierre calcula su promedio por serie, sin pedir una valoración general.
+- La serie muestra la intensidad programada y permite registrar la intensidad real: RPE por serie en 2026 y RIR por serie en 2027. El cierre calcula el promedio de los valores reales, sin pedir una valoración general.
 
 ## 3. Actores
 
@@ -69,7 +69,7 @@ Que Omar pueda llegar al gimnasio, abrir Gym Tracker en Safari de su iPhone 12, 
 | Terminología de ejecución | **Serie**, no `set` | UI, modelo de datos y email deben decir `serie` / `series` |
 | Intensidad | `RPE @1–10` programado por serie | Se muestra como objetivo; no se pide RPE real por serie |
 | Bienestar | 6 indicadores con escala de 1 a 5 estrellas | Sueño, motivación, energía, estrés, salud articular y recuperación muscular |
-| Intensidad al cierre | Promedio de intensidad programada por serie | RIR y RPE se promedian por separado; los rangos RIR usan su punto medio |
+| Intensidad al cierre | Promedio de intensidad real ingresada por serie | RIR y RPE se promedian por separado |
 | Duración | Automática | Desde la confirmación de bienestar / `Iniciar entrenamiento` hasta `Finalizar entrenamiento y enviar` |
 | Indicadores de carga agregada | **No se muestran** | Sin peso total, tonelaje, volumen diario/semanal ni sRPE |
 | Historial en la app | **No**, el email es el archivo histórico | No requiere base de datos |
@@ -228,8 +228,8 @@ Cada pestaña contiene bloques verticales `DÍA N · Nombre`, seguidos por
 `3 + 1` series y `15 / 12` repeticiones se expanden a tres series de 15 y
 una de 12. Duraciones como `40 seg` conservan la unidad. `RIR 2–3` se muestra
 literalmente, sin convertirlo a RPE. `INDICACIONES` prellena el comentario de
-la primera serie. Si peso sugerido o descanso están vacíos, la UI deja ambos
-sin sugerencia y permite ingresarlos durante la sesión; un descanso vacío no
+la primera serie. Si el peso sugerido está vacío, la UI lo deja sin sugerencia.
+El descanso se sugiere según ejercicios e intensidad comparables de los mesociclos 2026, y permite editarlo en cada serie; un descanso vacío no
 inicia cuenta regresiva. Solo un guion explícito señala peso corporal.
 
 **Formato anterior (hasta el 19/12/2026):**
@@ -313,7 +313,7 @@ type SerieProgramada = {
   rirProgramado?: string | null;     // temporada 2027: rango literal, ej. "RIR 2–3"
   pesoSugeridoKg: number | null;     // null si no hay sugerencia o es peso corporal
   esPesoCorporal?: boolean;          // distingue un guion explícito de una celda vacía
-  descansoPrescritoSeg: number | null; // null si la planilla no prescribe descanso
+  descansoPrescritoSeg: number | null; // tiempo inicial: planilla 2026 o sugerencia histórica 2027
   comentarioSugerido?: string;       // comentario pre-asignado de la planilla; solo la serie 1 lo recibe
 };
 
@@ -330,7 +330,6 @@ type SesionCompletada = {
 type EjercicioEjecutado = {
   orden: number;
   nombre: string;
-  rpeEjercicio: number | null;
   series: SerieEjecutada[];
 };
 
@@ -339,10 +338,12 @@ type SerieEjecutada = {
   reps: number;
   rpeProgramado: number | null;
   rirProgramado?: string | null;
+  rpeReal?: number | null;           // valor ingresado al completar cada serie del formato 2026
+  rirReal?: number | null;           // valor ingresado al completar cada serie de 2027
   esDuracion?: boolean;
   pesoKg: number | null;
   esPesoCorporal?: boolean;
-  descansoPrescritoSeg: number | null;
+  descansoPrescritoSeg: number | null; // tiempo elegido/editado por el usuario antes de completar
   comentario: string;          // comentario propio de la serie; la serie 1 inicia con el comentario de la planilla
   completadoEn: string;
 };
@@ -437,7 +438,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **Selector de estrellas 1–5:** cinco botones táctiles de al menos 44×44 pt. Las estrellas seleccionadas usan `--accent`; las no seleccionadas usan `--text-tertiary`. Debe tener label visible y `aria-label` por valor. Para `estrés`, la escala es de bienestar: 1 estrella = estrés muy alto, 5 estrellas = estrés muy bajo.
 
-**Promedio de intensidad al cierre:** cifra calculada automáticamente, sin control editable. Se muestra el tipo de intensidad (`RIR` o `RPE`), la cantidad de series consideradas y el promedio con coma decimal.
+**Promedio de intensidad al cierre:** cifra calculada automáticamente a partir de la intensidad real registrada en cada serie. Se muestra el tipo (`RIR` o `RPE`), la cantidad de series consideradas y el promedio con coma decimal.
 
 **Card de ejercicio:** fondo `--bg-elev-1`, radio 16 px, borde izquierdo 3 px `--accent` cuando el ejercicio está activo; borde izquierdo transparente cuando está colapsado.
 
@@ -462,7 +463,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 | CU-04 | Día de descanso | Omar | La app indica que hoy no toca y muestra el próximo entreno |
 | CU-05 | Registrar bienestar pre-entreno | Omar | Califica sueño, motivación, energía, estrés, salud articular y recuperación muscular con 1–5 estrellas + comentario opcional |
 | CU-06 | Iniciar el cronómetro general | Omar | Arranca solo después de completar los indicadores de bienestar y presionar `Iniciar entrenamiento`; corre hasta `Finalizar entrenamiento y enviar` |
-| CU-07 | Ejecutar una serie | Omar | Anota repeticiones/peso reales, ve RPE o RIR programado y marca `Serie completada`; se inicia descanso si tiene tiempo indicado |
+| CU-07 | Ejecutar una serie | Omar | Anota repeticiones, peso e intensidad reales, ajusta el descanso y marca `Serie completada`; se inicia descanso si tiene tiempo indicado |
 | CU-08 | Cronometrar descanso | Sistema | Cuenta regresiva desde el descanso prescrito o ingresado para esa serie; vibra/suena al terminar |
 | CU-09 | Terminar / extender / pausar descanso | Omar | Botones `+30s`, `Pausa/Reanudar`, `Terminar` |
 | CU-10 | Comentar serie | Omar | Ingresa un comentario opcional independiente por cada serie (la serie 1 viene pre-cargada con el comentario de la planilla si existe); además se muestra el RPE programado del ejercicio y se puede editar |
@@ -493,7 +494,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-10.** Cada ejercicio debe renderizarse con su orden, nombre y tantas filas de **serie** como indique la planilla, cada una con su propio comentario opcional. La interfaz debe usar `Serie 1`, `Serie 2`, etc.; nunca `Set 1` ni `set`. El usuario puede tocar cualquier tarjeta de ejercicio incompleto para seleccionarlo y ejecutarlo fuera del orden programado; al terminar ese ejercicio, el sistema auto-avanza al ejercicio incompleto de menor índice.
 
-**RF-11.** Cada serie debe mostrar, en este orden lógico: número de serie, repeticiones programadas/editables, intensidad programada (`RPE @ N` en el formato anterior, RIR literal en 2027), peso sugerido editable si existe y descanso prescrito si existe. En 2027, peso y descanso vacíos se muestran como campos sin sugerencia que Omar puede completar.
+**RF-11.** Cada serie debe mostrar número, repeticiones editables, intensidad programada (`RPE @ N` en 2026, RIR literal en 2027), entrada de intensidad real por serie, peso editable y descanso sugerido editable. Las sugerencias de descanso de 2027 se basan en los mesociclos 3–5 de 2026: levantamientos principales 4 min, variantes 3 min, accesorios 2–2,5 min y core 1 min; ante RIR ≤1 en movimientos de alta demanda se añaden 30 s.
 
 **RF-12.** Para ejercicios con peso `-` en la planilla (peso corporal), el input de peso debe ocultarse y la serie debe mostrar `peso corporal` o equivalente.
 
@@ -507,9 +508,9 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-17.** La app debe solicitar Wake Lock al iniciar el entreno para mantener la pantalla encendida, y liberarlo al finalizar la sesión o al cerrar la app.
 
-**RF-18.** Cada serie debe permitir ingresar un comentario opcional independiente, disponible mientras la serie está activa y también al reabrir una serie ya completada (ver RF-26). El comentario de la serie 1 se pre-carga con el texto de la columna `Comentarios del ejercicio` de la planilla (si lo hay); las demás inician vacías. Al completar las series de un ejercicio se muestra y permite editar el RPE programado del ejercicio mediante un stepper con paso de `0,5` (rango 1–10). Los comentarios por serie y el RPE del ejercicio se persisten y se incluyen en el resumen.
+**RF-18.** Cada serie debe permitir ingresar un comentario opcional independiente, disponible mientras la serie está activa y también al reabrir una serie ya completada (ver RF-26). El comentario de la serie 1 se pre-carga con el texto de la columna `Comentarios del ejercicio` de la planilla (si lo hay); las demás inician vacías. La intensidad real y el comentario de cada serie se persisten y se incluyen en el resumen.
 
-**RF-19.** La pantalla de cierre debe mostrar duración calculada automáticamente, promedio de la intensidad programada por cada serie ejecutada (RIR y RPE por separado, rango RIR por su punto medio, redondeo a un decimal), comentario general del día (textarea) y un resumen no agregado de los ejercicios ejecutados. No debe solicitar RPE general ni mostrar peso total, volumen total, indicadores diarios/semanales de carga ni sRPE.
+**RF-19.** La pantalla de cierre debe mostrar duración calculada automáticamente, promedio de la intensidad real por cada serie ejecutada (RIR y RPE por separado, redondeo a un decimal), comentario general del día (textarea) y un resumen por serie con intensidad y descanso elegidos. No debe solicitar RPE general ni mostrar peso total, volumen total, indicadores diarios/semanales de carga ni sRPE.
 
 **RF-20.** El botón primario de cierre debe llamarse `Finalizar entrenamiento y enviar`. Al presionarlo, la app debe capturar `finISO`, calcular `duracionTotalSeg`, llamar al endpoint del backend con el payload completo y disparar el envío del email.
 
@@ -523,7 +524,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-25.** Toda la interfaz debe respetar el sistema de diseño definido en la sección 8: tema oscuro `--bg-base`, acento `--accent`, tipografía sistema, geometría y componentes especificados.
 
-**RF-26.** Cualquier serie ya completada (del ejercicio en curso o de uno terminado antes) debe poder reabrirse para edición mediante un botón `Editar`, sin importar que ya no sea la serie activa. Al reabrirla se muestran los mismos controles de la serie activa para ajustar repeticiones, peso, descanso cuando no fue prescrito y comentario; la intensidad programada sigue siendo de solo lectura y el descanso no se reinicia. Los cambios se persisten en `localStorage` (RF-23) y se reflejan en el resumen y el email. Un botón `Listo` cierra la edición y la serie vuelve a su vista de solo lectura.
+**RF-26.** Cualquier serie ya completada debe poder reabrirse mediante `Editar`. Se pueden ajustar repeticiones, peso, intensidad real, descanso y comentario; la intensidad programada sigue siendo de solo lectura y el descanso no se reinicia. Los cambios se persisten en `localStorage` (RF-23) y se reflejan en el resumen y el email. `Listo` cierra la edición.
 
 ## 11. Requisitos no funcionales (RNF)
 
@@ -685,7 +686,7 @@ La pantalla de descanso debe privilegiar la legibilidad: mensaje principal en ta
 └─────────────────────────────┘
 ```
 
-El comentario es por serie (vive dentro del bloque de la serie activa o al reabrir una serie con `Editar`), no por ejercicio. No hay botón `Siguiente ejercicio`: al completar la última serie el sistema auto-avanza al ejercicio incompleto de menor índice (RF-10). Cuando un ejercicio queda totalmente completo aparece bajo sus series un stepper `RPE del ejercicio` (paso 0,5, rango 1–10; RF-18).
+El comentario y la intensidad real son por serie (dentro del bloque activo o al reabrir una serie con `Editar`). No hay botón `Siguiente ejercicio`: al completar la última serie el sistema auto-avanza al ejercicio incompleto de menor índice (RF-10).
 
 ### 12.6 Overlay de descanso
 
@@ -716,7 +717,7 @@ El overlay muestra, además del cronómetro, dos bloques de contexto: arriba la 
 │  Duración automática         │
 │  01:18:42                    │
 │                              │
-│  RPE programado promedio    │
+│  RPE real promedio          │
 │  8 · calculado con 15 series │
 │                              │
 │  Comentario general del día  │
@@ -724,8 +725,9 @@ El overlay muestra, además del cronómetro, dos bloques de contexto: arriba la 
 │  [                         ] │
 │                              │
 │  Resumen de ejercicios       │
-│  1. Sentadilla: 5 series     │
-│  2. Peso muerto: 3 series    │
+│  1. Sentadilla               │
+│     Serie 1: RPE 8 · 3 min   │
+│     Serie 2: RPE 8,5 · 4 min │
 │  ...                         │
 │                              │
 │  [Finalizar entreno y enviar]│ ← verde neón
@@ -767,7 +769,7 @@ El overlay muestra, además del cronómetro, dos bloques de contexto: arriba la 
 │  Comentario bienestar: -                        │
 │                                                 │
 │  Duración de la sesión: 79 min                  │
-│  RPE programado promedio: 8                    │
+│  RPE real promedio: 8                          │
 │                                                 │
 │  Ejercicios del día                             │
 │  ┌───────────────────────────────────────────┐  │
@@ -804,8 +806,10 @@ Todas las rutas viven bajo `/api/*`. Todas las respuestas son JSON. Todas requie
 | GET | `/api/health` | - | `{ ok: true, version }` | - |
 
 Desde el 20/12/2026 los dos endpoints de lectura usan las pestañas semanales
-del XLSX. `WorkoutDay` incluye `rirProgramado`, `esPesoCorporal` y descanso
-nullable según §7; las fechas anteriores conservan el formato previo.
+del XLSX. `WorkoutDay` incluye `rirProgramado`, `esPesoCorporal` y el descanso
+sugerido según la historia 2026; las fechas anteriores conservan el formato previo.
+`SesionCompletada` enviada a `/api/workout/submit` incluye `rirReal` o `rpeReal`
+y el descanso elegido en cada `SerieEjecutada` (§7).
 
 ### 14.1 Flujo de envío de email (worker → Apps Script)
 
