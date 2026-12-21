@@ -1,5 +1,6 @@
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
+import { calculateIntensityAverages } from '../../functions/lib/intensity.js'
 
 function formatDuration(secs) {
   const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60
@@ -7,8 +8,8 @@ function formatDuration(secs) {
 }
 
 export default function FinishScreen({ sesionData, onSubmit, loading, error }) {
-  const [rpe, setRpe] = useState(sesionData.rpeGlobalSugerido || 7)
   const [comentario, setComentario] = useState('')
+  const intensidades = calculateIntensityAverages(sesionData.ejerciciosEjecutados)
 
   return html`
     <div class="screen-padded">
@@ -22,18 +23,13 @@ export default function FinishScreen({ sesionData, onSubmit, loading, error }) {
       </div>
 
       <div class="finish-section">
-        <div class="rpe-header-row">
-          <span class="finish-label">RPE general del día</span>
-          <span class="rpe-big-value">${String(rpe).replace('.', ',')}</span>
-        </div>
-        <input
-          type="range"
-          class="rpe-slider"
-          min="1" max="10" step="0.5"
-          value=${rpe}
-          onInput=${e => setRpe(parseFloat(e.target.value))}
-        />
-        <div class="rpe-marks"><span>1</span><span>10</span></div>
+        ${intensidades.length ? intensidades.map(item => html`
+          <div class="intensity-average-row">
+            <span class="finish-label">${item.tipo} programado promedio</span>
+            <span class="intensity-average-value">${String(item.valor).replace('.', ',')}</span>
+          </div>
+          <p class="msg-secondary">Calculado con ${item.cantidadSeries} ${item.cantidadSeries === 1 ? 'serie' : 'series'}.</p>
+        `) : html`<p class="finish-label">Sin intensidad programada para promediar.</p>`}
       </div>
 
       <div class="finish-section">
@@ -65,7 +61,7 @@ export default function FinishScreen({ sesionData, onSubmit, loading, error }) {
       <div class="screen-bottom">
         <button
           class="btn-primary"
-          onClick=${() => onSubmit(rpe, comentario)}
+          onClick=${() => onSubmit(comentario)}
           disabled=${loading}
         >${loading ? 'Enviando…' : 'Finalizar entrenamiento y enviar'}</button>
       </div>

@@ -79,16 +79,15 @@ export default function App() {
       ejerciciosEjecutados,
       diaNumero: workout.diaNumero,
       diaNombre: workout.diaNombre,
-      rpeGlobalSugerido: workout.rpeGlobalSugerido,
     })
     setScreen('finish')
   }
 
-  async function handleSubmit(rpeGeneralDia, comentarioGeneralDia) {
+  async function handleSubmit(comentarioGeneralDia) {
     setSubmitLoading(true)
     setSubmitError('')
     try {
-      await submitWorkout({ ...sesionData, rpeGeneralDia, comentarioGeneralDia })
+      await submitWorkout({ ...sesionData, comentarioGeneralDia })
       clearSession()
       setScreen('confirm')
     } catch (err) {

@@ -1,3 +1,6 @@
+import { formatWellbeingForExcel } from './wellbeing.js'
+import { calculateIntensityAverages } from './intensity.js'
+
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
@@ -12,9 +15,6 @@ function formatDuration(secs) {
   return h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`
 }
 
-/** @param {number} n */
-const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n)
-
 /**
  * @param {object} sesion - SesionCompletada
  * @returns {string}
@@ -23,6 +23,7 @@ export function buildEmailHtml(sesion) {
   const fecha = new Date(`${sesion.fecha}T12:00:00`)
   const fechaStr = `${DIAS[fecha.getDay()]} ${fecha.getDate()} de ${MESES[fecha.getMonth()]} de ${fecha.getFullYear()}`
   const b = sesion.bienestarPre
+  const intensidades = calculateIntensityAverages(sesion.ejerciciosEjecutados)
 
   const ejerciciosHtml = sesion.ejerciciosEjecutados.map(ej => `
     <div style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;margin-bottom:12px;">
@@ -50,18 +51,23 @@ export function buildEmailHtml(sesion) {
 
   <h3 style="font-size:15px;margin-bottom:10px;">Bienestar pre-entreno</h3>
   <table style="width:100%;margin-bottom:24px;border-collapse:collapse;font-size:14px;">
-    <tr><td style="padding:3px 0;color:#555;">Sueño</td><td>${stars(b.sueno)}</td></tr>
-    ${b.motivacion != null ? `<tr><td style="padding:3px 0;color:#555;">Motivación</td><td>${stars(b.motivacion)}</td></tr>` : ''}
-    <tr><td style="padding:3px 0;color:#555;">Energía</td><td>${stars(b.energia)}</td></tr>
-    <tr><td style="padding:3px 0;color:#555;">Estrés</td><td>${stars(b.estres)}</td></tr>
-    <tr><td style="padding:3px 0;color:#555;">Salud articular</td><td>${stars(b.saludArticular)}</td></tr>
-    <tr><td style="padding:3px 0;color:#555;">Recuperación muscular</td><td>${stars(b.recuperacionMuscular)}</td></tr>
+    <tr><td style="padding:3px 0;color:#555;">Sueño</td><td>${b.sueno}/5</td></tr>
+    ${b.motivacion != null ? `<tr><td style="padding:3px 0;color:#555;">Motivación</td><td>${b.motivacion}/5</td></tr>` : ''}
+    <tr><td style="padding:3px 0;color:#555;">Energía</td><td>${b.energia}/5</td></tr>
+    <tr><td style="padding:3px 0;color:#555;">Estrés</td><td>${b.estres}/5</td></tr>
+    <tr><td style="padding:3px 0;color:#555;">Salud articular</td><td>${b.saludArticular}/5</td></tr>
+    <tr><td style="padding:3px 0;color:#555;">Recuperación muscular</td><td>${b.recuperacionMuscular}/5</td></tr>
     ${b.nota ? `<tr><td colspan="2" style="padding:6px 0;color:#666;font-style:italic;">${b.nota}</td></tr>` : ''}
   </table>
 
+  <p style="font-size:13px;color:#555;margin:0 0 6px;">Para copiar al Excel</p>
+  <p style="font-size:14px;background:#f8f8f8;border:1px solid #e0e0e0;border-radius:8px;padding:10px;margin:0 0 24px;user-select:text;">
+    ${formatWellbeingForExcel(b)}
+  </p>
+
   <table style="width:100%;margin:8px 0 24px;border-collapse:collapse;">
     <tr><td style="padding:4px 0;color:#555;">Duración de la sesión</td><td style="text-align:right;font-weight:600;">${Math.round(sesion.duracionTotalSeg / 60)} min</td></tr>
-    <tr><td style="padding:4px 0;color:#555;">RPE general del día</td><td style="text-align:right;font-weight:600;">${String(sesion.rpeGeneralDia).replace('.', ',')} / 10</td></tr>
+    ${intensidades.map(item => `<tr><td style="padding:4px 0;color:#555;">${item.tipo} programado promedio (${item.cantidadSeries} ${item.cantidadSeries === 1 ? 'serie' : 'series'})</td><td style="text-align:right;font-weight:600;">${String(item.valor).replace('.', ',')}</td></tr>`).join('')}
   </table>
 
   <h3 style="font-size:15px;margin-bottom:10px;">Ejercicios del día</h3>

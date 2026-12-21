@@ -17,7 +17,7 @@ El propósito es reemplazar el flujo manual actual (mirar la planilla en Drive, 
 
 La unidad operativa de ejecución es la **serie**. La UI no debe usar la palabra inglesa `set`; debe mostrar `Serie 1`, `Serie 2`, etc. Cada serie muestra repeticiones, intensidad programada en formato `RPE @ N`, peso sugerido editable y descanso prescrito para esa serie.
 
-La app no debe mostrar indicadores agregados de carga como volumen total, peso total, tonelaje diario o tonelaje semanal. El resumen se limita a: ejercicios del día, series ejecutadas, indicadores de bienestar, RPE general del día, comentario por serie, comentario general y duración automática.
+La app no debe mostrar indicadores agregados de carga como volumen total, peso total, tonelaje diario o tonelaje semanal. El resumen se limita a: ejercicios del día, series ejecutadas, indicadores de bienestar, promedio de intensidad programada por serie, comentario por serie, comentario general y duración automática.
 
 **No es una app nativa.** No hay Swift, no hay Xcode, no hay App Store. Es una web tradicional que el navegador puede opcionalmente "instalar" como ícono en el home.
 
@@ -46,7 +46,7 @@ Que Omar pueda llegar al gimnasio, abrir Gym Tracker en Safari de su iPhone 12, 
 - Soporte para tablets, escritorio o navegadores antiguos.
 - Registro de cardio/caminata complementaria; la planilla menciona "completar con caminata o trote suave", pero eso queda fuera del tracker.
 - Aplicación nativa iOS o Android.
-- RPE real por serie (si se muestra y es editable el RPE por ejercicio). La serie muestra la **intensidad programada** (`RPE @1–10`) y la sesión registra un único **RPE general del día** (sugerido y editable).
+- RPE real por serie. La serie muestra la **intensidad programada** (`RPE @1–10` o RIR en 2027) y el cierre calcula su promedio por serie, sin pedir una valoración general.
 
 ## 3. Actores
 
@@ -69,7 +69,7 @@ Que Omar pueda llegar al gimnasio, abrir Gym Tracker en Safari de su iPhone 12, 
 | Terminología de ejecución | **Serie**, no `set` | UI, modelo de datos y email deben decir `serie` / `series` |
 | Intensidad | `RPE @1–10` programado por serie | Se muestra como objetivo; no se pide RPE real por serie |
 | Bienestar | 6 indicadores con escala de 1 a 5 estrellas | Sueño, motivación, energía, estrés, salud articular y recuperación muscular |
-| RPE de sesión | Un único **RPE general del día** | Se solicita al cierre antes de enviar el email |
+| Intensidad al cierre | Promedio de intensidad programada por serie | RIR y RPE se promedian por separado; los rangos RIR usan su punto medio |
 | Duración | Automática | Desde la confirmación de bienestar / `Iniciar entrenamiento` hasta `Finalizar entrenamiento y enviar` |
 | Indicadores de carga agregada | **No se muestran** | Sin peso total, tonelaje, volumen diario/semanal ni sRPE |
 | Historial en la app | **No**, el email es el archivo histórico | No requiere base de datos |
@@ -324,7 +324,6 @@ type SesionCompletada = {
   duracionTotalSeg: number;   // calculado automáticamente, no editable
   bienestarPre: BienestarPre;
   ejerciciosEjecutados: EjercicioEjecutado[];
-  rpeGeneralDia: number;      // 1..10 obligatorio
   comentarioGeneralDia: string;
 };
 
@@ -438,7 +437,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **Selector de estrellas 1–5:** cinco botones táctiles de al menos 44×44 pt. Las estrellas seleccionadas usan `--accent`; las no seleccionadas usan `--text-tertiary`. Debe tener label visible y `aria-label` por valor. Para `estrés`, la escala es de bienestar: 1 estrella = estrés muy alto, 5 estrellas = estrés muy bajo.
 
-**Slider 1–10 para RPE general:** track 4 px `--bg-elev-2`, parte llena `--accent`, thumb circular 24 px blanco, número grande al lado en `--accent` cuando se está arrastrando. El paso es `0,5` (valores válidos 1; 1,5; 2; ...; 10). El display usa coma decimal (ej. `7,5`).
+**Promedio de intensidad al cierre:** cifra calculada automáticamente, sin control editable. Se muestra el tipo de intensidad (`RIR` o `RPE`), la cantidad de series consideradas y el promedio con coma decimal.
 
 **Card de ejercicio:** fondo `--bg-elev-1`, radio 16 px, borde izquierdo 3 px `--accent` cuando el ejercicio está activo; borde izquierdo transparente cuando está colapsado.
 
@@ -463,11 +462,11 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 | CU-04 | Día de descanso | Omar | La app indica que hoy no toca y muestra el próximo entreno |
 | CU-05 | Registrar bienestar pre-entreno | Omar | Califica sueño, motivación, energía, estrés, salud articular y recuperación muscular con 1–5 estrellas + comentario opcional |
 | CU-06 | Iniciar el cronómetro general | Omar | Arranca solo después de completar los indicadores de bienestar y presionar `Iniciar entrenamiento`; corre hasta `Finalizar entrenamiento y enviar` |
-| CU-07 | Ejecutar una serie | Omar | Anota repeticiones/peso reales, ve `RPE @` programado, marca `Serie completada`; se inicia descanso |
-| CU-08 | Cronometrar descanso | Sistema | Cuenta regresiva desde el descanso prescrito para esa serie; vibra/suena al terminar |
+| CU-07 | Ejecutar una serie | Omar | Anota repeticiones/peso reales, ve RPE o RIR programado y marca `Serie completada`; se inicia descanso si tiene tiempo indicado |
+| CU-08 | Cronometrar descanso | Sistema | Cuenta regresiva desde el descanso prescrito o ingresado para esa serie; vibra/suena al terminar |
 | CU-09 | Terminar / extender / pausar descanso | Omar | Botones `+30s`, `Pausa/Reanudar`, `Terminar` |
 | CU-10 | Comentar serie | Omar | Ingresa un comentario opcional independiente por cada serie (la serie 1 viene pre-cargada con el comentario de la planilla si existe); además se muestra el RPE programado del ejercicio y se puede editar |
-| CU-11 | Finalizar sesión | Omar | se muesra el RPE programado general del día y se puede editar y se permite ingresar un comentario general |
+| CU-11 | Finalizar sesión | Omar | Ve el promedio calculado de intensidad por serie e ingresa un comentario general opcional |
 | CU-12 | Enviar email | Sistema | Al presionar `Finalizar entrenamiento y enviar`, calcula duración, firma payload y despacha el email vía Apps Script |
 | CU-13 | Recuperar sesión interrumpida | Omar | Al volver tras cierre accidental, la app restaura el estado desde localStorage |
 | CU-14 | Reeditar serie completada | Omar | Reabre una serie ya marcada como hecha (del ejercicio actual o de uno anterior) para ajustar repeticiones, peso o comentario apenas termina |
@@ -510,7 +509,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-18.** Cada serie debe permitir ingresar un comentario opcional independiente, disponible mientras la serie está activa y también al reabrir una serie ya completada (ver RF-26). El comentario de la serie 1 se pre-carga con el texto de la columna `Comentarios del ejercicio` de la planilla (si lo hay); las demás inician vacías. Al completar las series de un ejercicio se muestra y permite editar el RPE programado del ejercicio mediante un stepper con paso de `0,5` (rango 1–10). Los comentarios por serie y el RPE del ejercicio se persisten y se incluyen en el resumen.
 
-**RF-19.** La pantalla de cierre debe mostrar duración calculada automáticamente, RPE general del día (slider 1–10 obligatorio, paso `0,5`, display con coma decimal), comentario general del día (textarea) y un resumen no agregado de los ejercicios ejecutados. No debe mostrar peso total, volumen total, indicadores diarios/semanales de carga ni sRPE.
+**RF-19.** La pantalla de cierre debe mostrar duración calculada automáticamente, promedio de la intensidad programada por cada serie ejecutada (RIR y RPE por separado, rango RIR por su punto medio, redondeo a un decimal), comentario general del día (textarea) y un resumen no agregado de los ejercicios ejecutados. No debe solicitar RPE general ni mostrar peso total, volumen total, indicadores diarios/semanales de carga ni sRPE.
 
 **RF-20.** El botón primario de cierre debe llamarse `Finalizar entrenamiento y enviar`. Al presionarlo, la app debe capturar `finISO`, calcular `duracionTotalSeg`, llamar al endpoint del backend con el payload completo y disparar el envío del email.
 
@@ -717,8 +716,8 @@ El overlay muestra, además del cronómetro, dos bloques de contexto: arriba la 
 │  Duración automática         │
 │  01:18:42                    │
 │                              │
-│  RPE general del día         │
-│  ○━○━○━○━○━○━○━●━○━○    8    │
+│  RPE programado promedio    │
+│  8 · calculado con 15 series │
 │                              │
 │  Comentario general del día  │
 │  [                         ] │
@@ -762,13 +761,13 @@ El overlay muestra, además del cronómetro, dos bloques de contexto: arriba la 
 │  Mesociclo 2 (Volumen) · Semana 7 · Día 1      │
 │                                                 │
 │  Bienestar pre-entreno                          │
-│  Sueño ★★★★☆ · Motivación ★★★★☆               │
-│  Energía ★★★☆☆ · Estrés ★★★★☆                 │
-│  Articular ★★★★★ · Recuperación ★★★★☆          │
+│  Sueño 4/5 · Motivación 4/5                    │
+│  Energía 3/5 · Estrés 4/5                      │
+│  Articular 5/5 · Recuperación 4/5              │
 │  Comentario bienestar: -                        │
 │                                                 │
 │  Duración de la sesión: 79 min                  │
-│  RPE general del día: 8                         │
+│  RPE programado promedio: 8                    │
 │                                                 │
 │  Ejercicios del día                             │
 │  ┌───────────────────────────────────────────┐  │
@@ -789,7 +788,7 @@ El overlay muestra, además del cronómetro, dos bloques de contexto: arriba la 
 └────────────────────────────────────────────────┘
 ```
 
-El email debe ser inline-styled (sin CSS externo), responsive (max-width 600 px), legible en Gmail web y Gmail iOS. No debe incluir indicadores agregados de peso/carga, gráficos ni rankings. La duración informada corresponde al intervalo entre confirmar/completar bienestar e iniciar entrenamiento, y finalizar/enviar la sesión; se expresa en minutos y se ubica junto al RPE general del día, después del bienestar y antes de los ejercicios. Como es Gmail enviándose a sí mismo, **no hay riesgo de spam** y los estilos pasan los filtros sin problema.
+El email debe ser inline-styled (sin CSS externo), responsive (max-width 600 px), legible en Gmail web y Gmail iOS. El bienestar se expresa con valores `N/5` e incluye una línea con etiquetas que puede copiarse a una celda del Excel. No debe incluir indicadores agregados de peso/carga, gráficos ni rankings. La duración informada corresponde al intervalo entre confirmar/completar bienestar e iniciar entrenamiento, y finalizar/enviar la sesión; se expresa en minutos y se ubica junto al promedio de intensidad, después del bienestar y antes de los ejercicios.
 
 ## 14. Contrato de API
 
@@ -947,9 +946,9 @@ Para considerar la v1 lista para producción, todos estos casos deben pasar:
 9. El descanso vibra y suena al llegar a 0 (con el teléfono en modo normal).
 10. El cronómetro general sigue corriendo durante los descansos y se ve siempre en el header.
 11. Cerrar la pestaña a mitad de una serie y volver a abrir restaura el estado exacto.
-12. La pantalla de cierre solicita RPE general del día y comentario general del día.
+12. La pantalla de cierre calcula y muestra el promedio de intensidad por serie; solo solicita el comentario general del día.
 13. Presionar `Finalizar entrenamiento y enviar` registra `finISO`, calcula la duración real automáticamente y envía el resumen por email.
-14. El correo llega a `omar.pache@gmail.com` en menos de 30 segundos, con duración, RPE general del día, bienestar, comentario general y desglose por ejercicio/serie. El remitente es el propio `omar.pache@gmail.com`.
+14. El correo llega a `omar.pache@gmail.com` en menos de 30 segundos, con duración, promedio de intensidad, bienestar numérico copiable al Excel, comentario general y desglose por ejercicio/serie. El remitente es el propio `omar.pache@gmail.com`.
 15. La app no muestra peso total, volumen total, indicadores diarios/semanales de carga ni sRPE en ninguna pantalla ni en el email.
 16. La app es instalable como PWA y al abrir desde el ícono no muestra la barra del navegador.
 17. El bundle JS pesa menos de 80 KB minificado + gzip.
@@ -1138,7 +1137,6 @@ Repo, cuenta Cloudflare, cuenta Google Cloud, Apps Script publicado, secretos ge
       ]
     }
   ],
-  "rpeGeneralDia": 8,
   "comentarioGeneralDia": "Buena sesión, terminé con energía."
 }
 ```
