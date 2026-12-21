@@ -5,6 +5,10 @@ import { findSeasonDates, findSeasonWorkout, seasonDate } from './season2027.js'
 
 // CSV real de la pestaña "Semana 1" del XLSX Entrenamiento (20/12/2026).
 const week1 = parseCsv(readFileSync(new URL('./__fixtures__/season2027-week1.csv', import.meta.url), 'utf8'))
+// Lectura real después de agregar pesos y renombrar ejercicios (21/12/2026).
+const week1WithWeights = parseCsv(readFileSync(
+  new URL('./__fixtures__/season2027-week1-with-weights.csv', import.meta.url), 'utf8'
+))
 
 describe('temporada 2027', () => {
   it('lee comillas, comas y las cinco sesiones del CSV publicado', () => {
@@ -14,6 +18,16 @@ describe('temporada 2027', () => {
     ])
     expect(seasonDate(2, 1)).toBe('2026-12-28')
     expect(seasonDate(5, 5)).toBe('2027-01-22')
+  })
+
+  it('conserva el Día 1, pesos con coma y nombres editados', () => {
+    expect(findSeasonDates(week1WithWeights, 1)).toHaveLength(5)
+    const workout = findSeasonWorkout(week1WithWeights, 1, '2026-12-21')
+    expect(workout.ejercicios).toHaveLength(6)
+    expect(workout.ejercicios[0].seriesProgramadas[0].pesoSugeridoKg).toBe(65)
+    expect(workout.ejercicios[3].nombre).toBe('Remo pendlay pausa 2 s')
+    expect(workout.ejercicios[5].nombre).toBe('Curl unilateral banco Scott')
+    expect(workout.ejercicios[5].seriesProgramadas[0].pesoSugeridoKg).toBe(7.5)
   })
 
   it('arma el Día 1 desde las columnas de Semana 1', () => {

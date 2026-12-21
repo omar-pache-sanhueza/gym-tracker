@@ -49,7 +49,9 @@ export function parseCsv(csv) {
  */
 export async function getSeasonWeek(week) {
   if (!Number.isInteger(week) || week < 1 || week > 5) throw new Error('Semana fuera del plan.')
-  const url = `https://docs.google.com/spreadsheets/d/${XLSX_ID}/gviz/tq?tqx=out:csv&sheet=Semana%20${week}`
+  // headers=0 impide que gviz fusione las primeras filas al inferir encabezados
+  // después de editar los pesos en el XLSX.
+  const url = `https://docs.google.com/spreadsheets/d/${XLSX_ID}/gviz/tq?tqx=out:csv&sheet=Semana%20${week}&headers=0`
   const res = await fetch(url)
   if (!res.ok) throw new Error(`Planilla 2027: HTTP ${res.status}`)
   const type = res.headers.get('content-type') || ''

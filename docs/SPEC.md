@@ -220,6 +220,8 @@ archivo. `Resumen` no se consume. El Día 1 de Semana 1 corresponde al lunes
 21/12/2026; los Días 2–5 son martes a viernes. Las semanas siguientes empiezan
 cada lunes consecutivo. Después del viernes 22/01/2027 no se programan fechas
 automáticamente hasta recibir otra planilla.
+La lectura CSV fuerza `headers=0`, ya que la inferencia automática de Google
+puede fusionar las primeras filas al editar pesos o nombres en el XLSX.
 
 Cada pestaña contiene bloques verticales `DÍA N · Nombre`, seguidos por
 `EJERCICIO | INDICACIONES | SERIES | REPS | RIR | PESO SUGERIDO (kg) | ...`.

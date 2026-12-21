@@ -6,6 +6,26 @@ import { onRequestGet as byDateGet } from './by-date.js'
 afterEach(() => vi.unstubAllGlobals())
 
 describe('GET /api/workout/today', () => {
+  it('abre el Día 1 actualizado desde el descanso y la selección de otro día', async () => {
+    const csv = readFileSync(new URL('../../lib/__fixtures__/season2027-week1-with-weights.csv', import.meta.url), 'utf8')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(csv, {
+      headers: { 'content-type': 'text/csv; charset=utf-8' },
+    })))
+
+    const rest = await onRequestGet({
+      request: new Request('https://example.test/api/workout/today?fecha=2026-12-20'), env: {},
+    })
+    expect((await rest.json()).proximo.fecha).toBe('2026-12-21')
+
+    const selected = await onRequestGet({
+      request: new Request('https://example.test/api/workout/today?fecha=2026-12-21'), env: {},
+    })
+    const workout = await selected.json()
+    expect(selected.status).toBe(200)
+    expect(workout.ejercicios[0].seriesProgramadas[0].pesoSugeridoKg).toBe(65)
+    expect(workout.ejercicios[3].nombre).toBe('Remo pendlay pausa 2 s')
+  })
+
   it('lee la temporada 2027 y conserva el RIR sin inventar peso ni descanso', async () => {
     const csv = readFileSync(new URL('../../lib/__fixtures__/season2027-week1.csv', import.meta.url), 'utf8')
     const fetchMock = vi.fn(async url => new Response(
@@ -22,6 +42,7 @@ describe('GET /api/workout/today', () => {
     expect(response.status).toBe(200)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][0]).toContain('sheet=Semana%201')
+    expect(fetchMock.mock.calls[0][0]).toContain('headers=0')
     expect(workout.ejercicios[0].seriesProgramadas[0]).toMatchObject({
       repeticionesProgramadas: 4,
       rirProgramado: 'RIR 2–3',
