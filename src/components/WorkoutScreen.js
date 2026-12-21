@@ -2,6 +2,7 @@ import { html } from 'htm/preact'
 import { useState, useEffect, useRef, useCallback } from 'preact/hooks'
 import { useElapsedSeconds, useCountdown, fmtHMS, fmtMS } from '../lib/timer.js'
 import { scheduleBeepIn, beepNow, unlockAudio, vibrate } from '../lib/audio.js'
+import { programmedRirValue } from '../lib/rir.js'
 
 function firstIncomplete(ejercicios) {
   return ejercicios.findIndex(ej => !ej.series.every(s => s.completada))
@@ -20,7 +21,7 @@ function initEjercicios(workout) {
       rpeProgramado: s.rpeProgramado,
       rirProgramado: s.rirProgramado ?? null,
       rpeReal: null,
-      rirReal: null,
+      rirReal: programmedRirValue(s.rirProgramado),
       pesoKg: s.pesoSugeridoKg,
       esPesoCorporal: s.esPesoCorporal ?? (s.pesoSugeridoKg === null),
       sinPesoSugerido: s.pesoSugeridoKg == null && s.esPesoCorporal === false,
@@ -31,6 +32,23 @@ function initEjercicios(workout) {
       completadoEn: null,
     })),
   }))
+}
+
+export function restoreEjercicios(workout, savedEjercicios) {
+  if (!savedEjercicios) return initEjercicios(workout)
+  return savedEjercicios.map(ej => ({
+    ...ej,
+    series: ej.series.map(s => ({
+      ...s,
+      rirReal: s.rirReal == null ? programmedRirValue(s.rirProgramado) : s.rirReal,
+    })),
+  }))
+}
+
+function validIntensity(serie, isSeason2027) {
+  const value = isSeason2027 ? serie.rirReal : serie.rpeReal
+  if (isSeason2027 && value == null && programmedRirValue(serie.rirProgramado) == null) return true
+  return Number.isFinite(value) && value >= (isSeason2027 ? 0 : 1) && value <= 10
 }
 
 // Steppers de reps/intensidad/peso, compartidos por la serie activa y la edición
@@ -115,11 +133,11 @@ function DescansoField({ serie, onChange }) {
 }
 
 export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onDone, onSave, onLogout }) {
-  const [ejercicios, setEjercicios] = useState(() => savedEjercicios || initEjercicios(workout))
+  const [ejercicios, setEjercicios] = useState(() => restoreEjercicios(workout, savedEjercicios))
   // Clave `${ejIdx}-${serieIdx}` de la serie completada que se está reeditando, o null.
   const [editKey, setEditKey] = useState(null)
   const [selectedEjIdx, setSelectedEjIdx] = useState(() => {
-    const base = savedEjercicios || initEjercicios(workout)
+    const base = restoreEjercicios(workout, savedEjercicios)
     const idx = firstIncomplete(base)
     return idx >= 0 ? idx : 0
   })
@@ -178,9 +196,8 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
   function handleSerieDone(ejIdx, serieIdx) {
     const ej = ejercicios[ejIdx]
     const serie = ej.series[serieIdx]
-    const intensity = isSeason2027 ? serie.rirReal : serie.rpeReal
     const minimum = isSeason2027 ? 0 : 1
-    if (!Number.isFinite(intensity) || intensity < minimum || intensity > 10) {
+    if (!validIntensity(serie, isSeason2027)) {
       setSerieError(`Ingresa ${isSeason2027 ? 'RIR' : 'RPE'} real entre ${minimum} y 10 antes de completar la serie.`)
       return
     }
@@ -228,9 +245,8 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
   }
 
   function finishEditing(serie) {
-    const value = isSeason2027 ? serie.rirReal : serie.rpeReal
     const minimum = isSeason2027 ? 0 : 1
-    if (!Number.isFinite(value) || value < minimum || value > 10) {
+    if (!validIntensity(serie, isSeason2027)) {
       setSerieError(`Ingresa ${isSeason2027 ? 'RIR' : 'RPE'} real entre ${minimum} y 10.`)
       return
     }
@@ -240,10 +256,7 @@ export default function WorkoutScreen({ workout, inicioISO, savedEjercicios, onD
 
   function handleFinish() {
     for (let ejIdx = 0; ejIdx < ejercicios.length; ejIdx++) {
-      const serieIdx = ejercicios[ejIdx].series.findIndex(s => {
-        const value = isSeason2027 ? s.rirReal : s.rpeReal
-        return !Number.isFinite(value) || value < (isSeason2027 ? 0 : 1) || value > 10
-      })
+      const serieIdx = ejercicios[ejIdx].series.findIndex(s => !validIntensity(s, isSeason2027))
       if (serieIdx >= 0) {
         setSelectedEjIdx(ejIdx)
         setEditKey(`${ejIdx}-${serieIdx}`)

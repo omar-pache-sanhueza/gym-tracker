@@ -339,7 +339,7 @@ type SerieEjecutada = {
   rpeProgramado: number | null;
   rirProgramado?: string | null;
   rpeReal?: number | null;           // valor ingresado al completar cada serie del formato 2026
-  rirReal?: number | null;           // valor ingresado al completar cada serie de 2027
+  rirReal?: number | null;           // en 2027 se precarga desde el objetivo y el usuario puede editarlo
   esDuracion?: boolean;
   pesoKg: number | null;
   esPesoCorporal?: boolean;
@@ -494,7 +494,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-10.** Cada ejercicio debe renderizarse con su orden, nombre y tantas filas de **serie** como indique la planilla, cada una con su propio comentario opcional. La interfaz debe usar `Serie 1`, `Serie 2`, etc.; nunca `Set 1` ni `set`. El usuario puede tocar cualquier tarjeta de ejercicio incompleto para seleccionarlo y ejecutarlo fuera del orden programado; al terminar ese ejercicio, el sistema auto-avanza al ejercicio incompleto de menor índice.
 
-**RF-11.** Cada serie debe mostrar número, repeticiones editables, intensidad programada (`RPE @ N` en 2026, RIR literal en 2027), entrada de intensidad real por serie, peso editable y descanso sugerido editable. Las sugerencias de descanso de 2027 se basan en los mesociclos 3–5 de 2026: levantamientos principales 4 min, variantes 3 min, accesorios 2–2,5 min y core 1 min; ante RIR ≤1 en movimientos de alta demanda se añaden 30 s.
+**RF-11.** Cada serie debe mostrar número, repeticiones editables, intensidad programada (`RPE @ N` en 2026, RIR literal en 2027), entrada de intensidad real por serie, peso editable y descanso sugerido editable. En 2027 el RIR real se precarga con el objetivo programado; si es un rango, se usa su punto medio (por ejemplo, `RIR 2–3` inicia en `2,5`). Se puede editar por serie. Si no hay RIR programado (`—`), el campo queda vacío y es opcional. Las sugerencias de descanso de 2027 se basan en los mesociclos 3–5 de 2026: levantamientos principales 4 min, variantes 3 min, accesorios 2–2,5 min y core 1 min; ante RIR ≤1 en movimientos de alta demanda se añaden 30 s.
 
 **RF-12.** Para ejercicios con peso `-` en la planilla (peso corporal), el input de peso debe ocultarse y la serie debe mostrar `peso corporal` o equivalente.
 
