@@ -1,7 +1,8 @@
 import { getSeasonWeek } from './publicXlsx.js'
 import { findSeasonDates, findSeasonWorkout, seasonDate } from './season2027.js'
 
-export const SEASON_START = '2026-12-21'
+// El domingo previo ya muestra el primer entreno y evita consultar la planilla retirada.
+export const SEASON_ROUTE_START = '2026-12-20'
 
 const schedule = Array.from({ length: 5 }, (_, w) =>
   Array.from({ length: 5 }, (_, d) => ({ fecha: seasonDate(w + 1, d + 1), week: w + 1 }))

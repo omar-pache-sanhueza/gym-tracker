@@ -30,6 +30,16 @@ describe('GET /api/workout/today', () => {
       descansoPrescritoSeg: null,
     })
 
+    const eveResponse = await onRequestGet({
+      request: new Request('https://example.test/api/workout/today?fecha=2026-12-20'),
+      env: { GOOGLE_SHEET_ID: 'old-sheet-without-access', GOOGLE_SHEETS_API_KEY: 'denied' },
+    })
+    const eve = await eveResponse.json()
+    expect(eveResponse.status).toBe(200)
+    expect(eve.tipo).toBe('descanso')
+    expect(eve.proximo.fecha).toBe('2026-12-21')
+    expect(fetchMock.mock.calls.every(([url]) => url.includes('/gviz/tq'))).toBe(true)
+
     const rest = await onRequestGet({
       request: new Request('https://example.test/api/workout/today?fecha=2026-12-26'),
       env: {},

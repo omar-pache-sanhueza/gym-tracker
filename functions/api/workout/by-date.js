@@ -1,6 +1,6 @@
 import { getSheetNames, getSheetValues } from '../../lib/sheets.js'
 import { findWorkoutInSheet } from '../../lib/parser.js'
-import { getSeasonDay, SEASON_START } from '../../lib/season2027Source.js'
+import { getSeasonDay, SEASON_ROUTE_START } from '../../lib/season2027Source.js'
 
 /**
  * @param {{ request: Request, env: object }} context
@@ -15,7 +15,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
-    if (date >= SEASON_START) {
+    if (date >= SEASON_ROUTE_START) {
       const workout = await getSeasonDay(date)
       return workout.tipo === 'descanso'
         ? Response.json({ error: 'No hay entreno programado para esa fecha.' }, { status: 404 })

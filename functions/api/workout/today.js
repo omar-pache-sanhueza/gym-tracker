@@ -1,6 +1,6 @@
 import { getSheetNames, getSheetValues } from '../../lib/sheets.js'
 import { findWorkoutInSheet, findAllDatesInSheet } from '../../lib/parser.js'
-import { getSeasonDay, SEASON_START } from '../../lib/season2027Source.js'
+import { getSeasonDay, SEASON_ROUTE_START } from '../../lib/season2027Source.js'
 
 /**
  * @param {{ request: Request, env: object }} context
@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
     const url = new URL(request.url)
     const fechaParam = url.searchParams.get('fecha')
     const today = fechaParam || getDateInSantiago()
-    if (today >= SEASON_START) return Response.json(await getSeasonDay(today))
+    if (today >= SEASON_ROUTE_START) return Response.json(await getSeasonDay(today))
     const { validSheets } = await loadMesocicloSheets(env)
 
     // Buscar entreno de la fecha pedida

@@ -213,7 +213,7 @@ gym-tracker/
 
 ### 7.1 Estructura observada de la planilla origen
 
-**Temporada 2027 (desde el 21/12/2026):** la fuente es el XLSX público
+**Temporada 2027 (visible desde el 20/12/2026, entrenos desde el 21/12):** la fuente es el XLSX público
 `Entrenamiento.xlsx` (`19R7uE_qYY4kcPvPhlTFSk4jvk0YJZ6N6`). La app lee cada
 pestaña `Semana 1` a `Semana 5` en CSV publicado por Google, sin editar el
 archivo. `Resumen` no se consume. El Día 1 de Semana 1 corresponde al lunes
@@ -230,7 +230,7 @@ la primera serie. Si peso sugerido o descanso están vacíos, la UI deja ambos
 sin sugerencia y permite ingresarlos durante la sesión; un descanso vacío no
 inicia cuenta regresiva. Solo un guion explícito señala peso corporal.
 
-**Formato anterior (hasta el 20/12/2026):**
+**Formato anterior (hasta el 19/12/2026):**
 
 La planilla tiene una hoja por bloque de la periodización:
 
@@ -258,10 +258,11 @@ Los días dentro de una misma semana se repiten en bloques verticales de ~12 fil
 
 ```
 1. Calcular fecha local en zona America/Santiago.
-2. Desde 21/12/2026, calcular semana y día laboral desde el inicio de la
+2. Desde 20/12/2026, calcular semana y día laboral desde el inicio de la
    temporada 2027 y leer la pestaña `Semana N` correspondiente. Sábado y
-   domingo devuelven día de descanso con las fechas adyacentes.
-3. Antes de esa fecha, para cada hoja cuyo nombre empieza con "Mesociclo" o sea "Semana de PR":
+   domingo devuelven día de descanso con las fechas adyacentes; el 20/12
+   muestra como próximo entreno el 21/12 sin consultar la planilla anterior.
+3. Antes del 20/12, para cada hoja cuyo nombre empieza con "Mesociclo" o sea "Semana de PR":
    a. Leer las filas 1 y 2 completas (todas las columnas usadas).
    b. Por cada bloque de "Semana N" encontrado en la fila 1:
       - Iterar Día 1..4 (offsets verticales conocidos).
@@ -481,7 +482,7 @@ Como regla general, ningún texto funcional o informativo de la interfaz debe mo
 
 **RF-05.** La app debe consultar la planilla cada vez que se entre a la pantalla principal (sin caché persistente), garantizando que cualquier ajuste manual reciente en la planilla se refleje.
 
-**RF-06.** La pantalla principal identifica la sesión de hoy en zona horaria America/Santiago. Hasta el 20/12/2026 usa las fechas de los encabezados de mesociclo; desde el 21/12/2026 usa los días 1–5, de lunes a viernes, de cada pestaña semanal de la temporada 2027.
+**RF-06.** La pantalla principal identifica la sesión de hoy en zona horaria America/Santiago. Hasta el 19/12/2026 usa las fechas de los encabezados de mesociclo; el 20/12 muestra el próximo entreno de la temporada 2027; desde el 21/12 usa los días 1–5, de lunes a viernes, de cada pestaña semanal.
 
 **RF-07.** Si hoy es un día sin entreno programado, la app debe mostrar el mensaje correspondiente y el próximo entreno previsto, con un botón secundario `Iniciar otro día` que permita elegir manualmente cualquier día programado dentro del mesociclo activo.
 
@@ -801,7 +802,7 @@ Todas las rutas viven bajo `/api/*`. Todas las respuestas son JSON. Todas requie
 | POST | `/api/workout/submit` | `SesionCompletada` | `{ enviado: true, messageId: string }` | 502 si falla Apps Script |
 | GET | `/api/health` | - | `{ ok: true, version }` | - |
 
-Desde el 21/12/2026 los dos endpoints de lectura usan las pestañas semanales
+Desde el 20/12/2026 los dos endpoints de lectura usan las pestañas semanales
 del XLSX. `WorkoutDay` incluye `rirProgramado`, `esPesoCorporal` y descanso
 nullable según §7; las fechas anteriores conservan el formato previo.
 
